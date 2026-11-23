@@ -130,7 +130,7 @@ async function fetchPage(url) {
     headers: { 'user-agent': UA, 'accept-language': 'he-IL,he;q=0.9,en;q=0.5' },
     signal: AbortSignal.timeout(45_000),
   });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
   const bytes = new Uint8Array(await response.arrayBuffer());
   const html = new TextDecoder(detectCharset(response.headers.get('content-type'), bytes))
     .decode(bytes);
@@ -160,6 +160,32 @@ async function renderPage(url) {
   );
   const title = decodeEntities(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').trim();
   return { markdown: htmlToMarkdown(html), metadata: { title, statusCode: 200 } };
+}
+
+/**
+ * Plain fetch, then a local render when the site refuses it. 403 (hitechzone),
+ * 481 (super-pharm) and a dropped connection (megalean, bankhapoalim) are bot
+ * walls, not missing pages, and Obscura often gets through. 404/410 are real
+ * absences: rendering them would burn up to 90s a page for nothing.
+ */
+let renderStreak = 0;
+async function fetchOrRender(url) {
+  try {
+    return await fetchPage(url);
+  } catch (error) {
+    const gone = error.status === 404 || error.status === 410;
+    // Three renders in a row failed: the site walls the renderer too, so stop
+    // paying up to 90s a page for it.
+    if (gone || renderStreak >= 3 || !(await canRender())) throw error;
+    try {
+      const page = await renderPage(url);
+      renderStreak = 0;
+      return page;
+    } catch {
+      renderStreak += 1;
+      throw error; // report the original failure, not the renderer's
+    }
+  }
 }
 
 let obscuraAvailable;
@@ -541,7 +567,7 @@ async function discoverFree(root, limit) {
 }
 
 /** Offer detail URLs under the catalog root, minus the root itself. */
-async function discover(root, limit, transport) {
+async function discover(root, limit, transport, strict = false) {
   const links =
     transport === 'fetch'
       ? await discoverFree(root, limit)
@@ -549,14 +575,21 @@ async function discover(root, limit, transport) {
           await firecrawl('/map', { url: root, limit }),
         );
   const rootPath = new URL(root).pathname.replace(/\/$/, '');
+  const host = (u) => new URL(u).hostname.replace(/^www\./, '');
   const seen = new Set();
   return links.filter((url) => {
     if (!url || seen.has(url)) return false;
     seen.add(url);
+    // A sitemap can list another brand's pages (diners_club was collecting
+    // cal-online.co.il); those would be filed under this program.
+    if (host(url) !== host(root)) return false;
     const path = new URL(url).pathname.replace(/\/$/, '');
     // /map returns whatever the site links to, sitemaps and assets included.
     // Scraping those costs a page each and can never yield an offer.
     if (/\.(xml|pdf|jpe?g|png|gif|svg|webp|zip|css|js|ico)$/i.test(path)) return false;
+    // strict sources keep only pages under the root path. Off by default: some
+    // catalogs (poalim_wonder) serve their offers outside the root's path.
+    if (strict && !path.toLowerCase().startsWith(`${rootPath.toLowerCase()}/`)) return false;
     return path !== rootPath && path.length > rootPath.length;
   });
 }
@@ -577,7 +610,7 @@ async function seedUrls(program) {
     .filter((line) => line && !line.startsWith('#'));
 }
 
-async function collect({ program, root, limit, concurrency, transport }) {
+async function collect({ program, root, limit, concurrency, transport, strict = false, force = false }) {
   const site = new URL(root).hostname.replace(/^www\./, '');
   const path = `collected/catalogs/${program}.jsonl`;
 
@@ -585,7 +618,7 @@ async function collect({ program, root, limit, concurrency, transport }) {
 
   const seeds = await seedUrls(program);
   if (seeds) console.log(`${site}: ${seeds.length} seeded offer pages`);
-  let urls = (seeds ?? (await discover(root, limit, transport))).slice(0, limit);
+  let urls = (seeds ?? (await discover(root, limit, transport, strict))).slice(0, limit);
 
   // Some catalogs are a single client-rendered page: the offers exist, but as
   // DOM, not as links, so /map finds nothing to crawl. top.style.co.il returns
@@ -601,6 +634,7 @@ async function collect({ program, root, limit, concurrency, transport }) {
   }
   console.log('');
 
+  renderStreak = 0;
   const records = [];
   let failures = 0;
   let cursor = 0;
@@ -619,7 +653,7 @@ async function collect({ program, root, limit, concurrency, transport }) {
         for (const wait of [singlePage ? 8000 : 5000, 12_000]) {
           const page =
             transport === 'fetch'
-              ? await fetchPage(url)
+              ? await fetchOrRender(url)
               : (
                   await firecrawl('/scrape', {
                     url,
@@ -654,6 +688,11 @@ async function collect({ program, root, limit, concurrency, transport }) {
       } catch (error) {
         failures += 1;
         console.log(`  !! ${url} — ${error.message}`);
+        // Nothing but failures from the first 8 pages: a wall, not flaky pages.
+        if (failures >= 8 && records.length === 0 && cursor < urls.length) {
+          console.log(`  !! ${failures} failures and no records — giving up on ${site}`);
+          cursor = urls.length;
+        }
         continue;
       }
       if (record) records.push(record);
@@ -669,7 +708,7 @@ async function collect({ program, root, limit, concurrency, transport }) {
   // were removed" — silently deleting real rows.
   const previous = await readFile(path, 'utf8').catch(() => '');
   const previousCount = previous.split('\n').filter(Boolean).length;
-  if (previousCount && records.length < previousCount / 2) {
+  if (!force && previousCount && records.length < previousCount / 2) {
     console.error(
       `\nREFUSED: ${records.length} records vs ${previousCount} already on disk — ` +
         `treating this as a cut-short crawl. ${path} left untouched.`,
@@ -737,7 +776,7 @@ async function main() {
       console.log(`\n=== ${source.program_id} — ${source.name} ===`);
       try {
         summary.push(
-          await collect({ program: source.program_id, root: source.root, limit, concurrency, transport }),
+          await collect({ program: source.program_id, root: source.root, limit, concurrency, transport, strict: source.strict }),
         );
       } catch (error) {
         console.error(`  !! ${source.program_id}: ${error.message}`);
@@ -762,7 +801,10 @@ async function main() {
     process.exit(2);
   }
 
-  const result = await collect({ program, root, limit, concurrency, transport });
+  const result = await collect({
+    program, root, limit, concurrency, transport,
+    strict: args.includes('--strict'), force: args.includes('--force'),
+  });
   if (result.refused) process.exit(1);
 }
 

@@ -31,6 +31,10 @@
 param([switch]$DryRun)
 
 $ErrorActionPreference = 'Continue'
+# Node writes UTF-8; the default console codepage turned every Hebrew name in
+# the log into mojibake.
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$OutputEncoding = [Text.Encoding]::UTF8
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 

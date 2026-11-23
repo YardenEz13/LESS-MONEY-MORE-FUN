@@ -510,16 +510,17 @@
     "benefits": 8,
     "status": "open",
     "root": "https://www.cal-online.co.il/cards/carrefour/",
-    "note": "32 offer terms in 22624 chars"
+    "note": "32 offer terms in 22624 chars",
+    "strict": true
   },
   {
     "program_id": "hitechzone",
     "name": "הייטקזון",
     "category": "employer_club",
     "benefits": 6,
-    "status": "open",
+    "status": "blocked",
     "root": "https://www.htzone.co.il/",
-    "note": "133 offer terms in 320267 chars"
+    "note": "bot wall (403 / dropped connection); needs a real browser session"
   },
   {
     "program_id": "dream_card_club",
@@ -528,7 +529,8 @@
     "benefits": 3,
     "status": "open",
     "root": "https://www.dreamcard.co.il/dreamcard-vip/",
-    "note": "19 offer terms in 19933 chars"
+    "note": "19 offer terms in 19933 chars",
+    "strict": true
   },
   {
     "program_id": "cal",
@@ -537,7 +539,8 @@
     "benefits": 1,
     "status": "open",
     "root": "https://www.cal-online.co.il/benefits",
-    "note": "needs waitFor + stealth to render"
+    "note": "needs waitFor + stealth to render",
+    "strict": true
   },
   {
     "program_id": "cal_cash_pro",
@@ -546,7 +549,8 @@
     "benefits": 1,
     "status": "open",
     "root": "https://www.cal-online.co.il/benefits",
-    "note": "already configured"
+    "note": "already configured",
+    "strict": true
   },
   {
     "program_id": "max_back",
@@ -564,7 +568,8 @@
     "benefits": 0,
     "status": "open",
     "root": "https://www.super-pharm.co.il/sales",
-    "note": "one dense page, 2993 offer terms; split per offer"
+    "note": "one dense page, 2993 offer terms; split per offer",
+    "strict": true
   },
   {
     "program_id": "fly_card",
@@ -573,7 +578,8 @@
     "benefits": 0,
     "status": "open",
     "root": "https://www.isracard.co.il/flycard/private",
-    "note": "79 offer terms in 29034 chars"
+    "note": "79 offer terms in 29034 chars",
+    "strict": true
   },
   {
     "program_id": "diners_club",
@@ -582,7 +588,8 @@
     "benefits": 0,
     "status": "open",
     "root": "https://www.diners.co.il/benefits/",
-    "note": "21 offer terms in 7996 chars"
+    "note": "21 offer terms in 7996 chars",
+    "strict": true
   },
   {
     "program_id": "tov_plus_club",
@@ -598,9 +605,9 @@
     "name": "מגה לאן",
     "category": "retail_club",
     "benefits": 0,
-    "status": "open",
+    "status": "blocked",
     "root": "https://www.megalean.co.il/",
-    "note": "confirmed by re-probe"
+    "note": "bot wall (403 / dropped connection); needs a real browser session"
   },
   {
     "program_id": "poalim_wonder",
@@ -618,7 +625,8 @@
     "benefits": 0,
     "status": "open",
     "root": "https://www.isracard.co.il/credit-cards/hi-benefit",
-    "note": "40 offer terms in 13767 chars"
+    "note": "40 offer terms in 13767 chars",
+    "strict": true
   },
   {
     "program_id": "security_forces_benefit",
@@ -627,7 +635,8 @@
     "benefits": 0,
     "status": "open",
     "root": "https://mod.gov.il/%D7%9B%D7%AA%D7%91%D7%95%D7%AA-%D7%95%D7%9E%D7%91%D7%96%D7%A7%D7%99%D7%9D/%D7%97%D7%93%D7%A9%D7%95%D7%AA-%D7%9E%D7%A9%D7%A8%D7%93-%D7%94%D7%91%D7%99%D7%98%D7%97%D7%95%D7%9F/%D7%9B%D7%A8%D7%98%D7%99%D7%A1-%D7%94%D7%98%D7%91%D7%95%D7%AA-%D7%97%D7%93%D7%A9-%D7%9C%D7%97%D7%91%D7%A8%D7%99-%D7%91%D7%94%D7%A6%D7%93%D7%A2%D7%94",
-    "note": "42 offer terms in 12434 chars"
+    "note": "42 offer terms in 12434 chars",
+    "strict": true
   },
   {
     "program_id": "tau",
