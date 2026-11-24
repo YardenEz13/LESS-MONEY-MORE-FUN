@@ -10,6 +10,7 @@ import { Karantina_700Bold } from '@expo-google-fonts/karantina';
 import type { Evaluation, UserProfile } from '@sbr/core';
 import { AdvisorScreen } from './src/screens/AdvisorScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { MallScreen } from './src/screens/MallScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { BenefitDetailScreen } from './src/screens/BenefitDetailScreen';
 import { TillScreen } from './src/screens/TillScreen';
@@ -17,6 +18,7 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { ShareResultScreen } from './src/screens/ShareResultScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { WatchScreen } from './src/screens/WatchScreen';
+import { venuesById } from './src/services/catalog';
 import {
   refreshFencesIfMoved,
   resumeGeofencing,
@@ -75,6 +77,7 @@ const SETTINGS_FIXABLE = new Set(['foreground_denied', 'background_denied']);
 type RootStackParamList = {
   onboarding: undefined;
   home: undefined;
+  mall: { venueId?: string };
   detail: { evaluation: Evaluation };
   till: { evaluation: Evaluation };
   settings: undefined;
@@ -193,6 +196,11 @@ function AppRoot() {
         navigationRef.navigate('watch');
         return;
       }
+      // A tracked mall reminder opens the in-mall screen directly for that mall.
+      if (typeof venueId === 'string' && venuesById.has(venueId)) {
+        navigationRef.navigate('mall', { venueId });
+        return;
+      }
       // Back to the list rather than onto it: the tap came from outside the
       // app, so whatever stack was left over belongs to a previous session.
       navigationRef.navigate('home');
@@ -303,10 +311,26 @@ function AppRoot() {
                   void logEvent({ kind: 'benefit_viewed', benefitId: evaluation.benefit.id });
                   navigation.navigate('detail', { evaluation });
                 }}
+                onOpenMall={(venueId) => navigation.navigate('mall', { venueId })}
                 onOpenSettings={() => navigation.navigate('settings')}
                 onOpenStats={() => navigation.navigate('stats')}
                 onOpenAdvisor={() => navigation.navigate('advisor')}
                 onOpenWatch={() => navigation.navigate('watch')}
+              />
+            )}
+          </Stack.Screen>
+
+          <Stack.Screen name="mall">
+            {({ navigation, route }) => (
+              <MallScreen
+                profile={profile}
+                initialVenueId={route.params?.venueId}
+                onSelect={(evaluation) => {
+                  void logEvent({ kind: 'benefit_viewed', benefitId: evaluation.benefit.id });
+                  navigation.navigate('detail', { evaluation });
+                }}
+                onBack={() => navigation.goBack()}
+                onOpenSettings={() => navigation.navigate('settings')}
               />
             )}
           </Stack.Screen>
@@ -327,10 +351,16 @@ function AppRoot() {
           <Stack.Screen name="detail">
             {({ navigation, route }) => {
               const { evaluation } = route.params;
-              // These three change what the list contains, so they return to it
-              // rather than to whichever screen opened the card — `navigate`
-              // pops back to the existing `home` instead of stacking a second.
-              const backToList = () => navigation.navigate('home');
+              // Return to the list that opened this card — preserving MallScreen
+              // filters when opened from a mall, or popping back to home otherwise.
+              const backToList = () => {
+                const routes = navigation.getState().routes;
+                if (routes[routes.length - 2]?.name === 'mall') {
+                  navigation.goBack();
+                } else {
+                  navigation.navigate('home');
+                }
+              };
               return (
                 <BenefitDetailScreen
                   evaluation={evaluation}
@@ -366,7 +396,12 @@ function AppRoot() {
                   onClose={() => navigation.goBack()}
                   onRedeemed={async () => {
                     await logEvent({ kind: 'benefit_redeemed', benefitId: evaluation.benefit.id });
-                    navigation.navigate('home');
+                    const routes = navigation.getState().routes;
+                    if (routes[routes.length - 3]?.name === 'mall') {
+                      navigation.pop(2);
+                    } else {
+                      navigation.navigate('home');
+                    }
                   }}
                 />
               );

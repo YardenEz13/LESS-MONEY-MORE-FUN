@@ -8,3 +8,4 @@ export * from './search';
 export * from './format';
 export * from './verification';
 export * from './watch';
+export * from './mallFilter';

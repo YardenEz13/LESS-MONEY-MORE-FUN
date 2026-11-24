@@ -1,28 +1,23 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
 import {
   catalogIsStale,
-  displayMerchantName,
   findCombos,
   hiddenBenefitIds,
   matchesQuery,
   rankBenefits,
-  REFERENCE_BASKET_ILS,
-  type BlockerCode,
   type Combo,
   type Coordinates,
   type Evaluation,
   type UserProfile,
-  type Venue,
 } from '@sbr/core';
-import { Seam } from '../components/Kit';
+import { ComboTicket, countLabel, NEVER_LISTED, VenueSheet } from '../components/MallParts';
 import { stockFor, Ticket, type TicketSize } from '../components/Ticket';
 import { GhostButton, LivePill, SearchField, Text } from '../components/ui';
 import {
@@ -33,9 +28,8 @@ import {
   nearestCatalogPlace,
   ownedProgramIds,
   programNames,
-  venues,
 } from '../services/catalog';
-import { currentVenue, dwellMinutes } from '../services/geofencing';
+import { currentVenue } from '../services/geofencing';
 import { usePunches } from '../state/punches';
 import { deepOf, fonts, space, stock, ticket } from '../theme';
 
@@ -49,19 +43,6 @@ import { deepOf, fonts, space, stock, ticket } from '../theme';
  */
 const WALKING_RADIUS_M = 500;
 
-/** Blocked for a reason about this person's list, not about today: never shown. */
-const NEVER_LISTED: ReadonlySet<BlockerCode> = new Set<BlockerCode>([
-  'program_not_owned',
-  'muted',
-  'low_confidence',
-  // The automatic verifier retired it: a vanished page, self-contradicting
-  // terms, or repeated reports. Not "not now" — not at all.
-  'rejected',
-]);
-
-/** Bone: a combo belongs to two clubs, so it takes neither club's stock. */
-const COMBO_STOCK = ticket.stocks[5];
-
 type Row =
   | { kind: 'head'; key: string; title: string }
   | { kind: 'ticket'; key: string; evaluation: Evaluation; size: TicketSize }
@@ -74,6 +55,7 @@ interface Props {
   geofenceStatus: string;
   geofenceActive: boolean;
   onSelect: (evaluation: Evaluation) => void;
+  onOpenMall: (venueId?: string) => void;
   onOpenSettings: () => void;
   onOpenStats: () => void;
   onOpenAdvisor: () => void;
@@ -85,6 +67,7 @@ export function HomeScreen({
   geofenceStatus,
   geofenceActive,
   onSelect,
+  onOpenMall,
   onOpenSettings,
   onOpenStats,
   onOpenAdvisor,
@@ -93,32 +76,10 @@ export function HomeScreen({
   const [query, setQuery] = useState('');
   const [foldOpen, setFoldOpen] = useState(false);
 
-  /** Where the user is. Null means "everywhere" — the default, not an error. */
-  const [venue, setVenue] = useState<Venue | null>(null);
   /** A fix that landed outside every mall: still a place, just not a named one. */
   const [here, setHere] = useState<Coordinates | null>(null);
   const [picking, setPicking] = useState(false);
   const [locating, setLocating] = useState(false);
-
-  /**
-   * The match minute: how long the geofence has had you inside this venue.
-   * Null whenever there was no entry event to count from — a manual pin, or a
-   * build with no background permission — and the pill simply says LIVE.
-   */
-  const [minute, setMinute] = useState<number | null>(null);
-  useEffect(() => {
-    if (!venue) {
-      setMinute(null);
-      return;
-    }
-    let cancelled = false;
-    void dwellMinutes(venue.id).then((m) => {
-      if (!cancelled) setMinute(m);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [venue]);
 
   const locate = useCallback(async () => {
     setLocating(true);
@@ -128,13 +89,16 @@ export function HomeScreen({
       setPicking(true);
       return;
     }
-    // Standing in no tracked mall is the normal case, not a failure: the ten
-    // venues cover 6% of catalogued branches. Pin the point instead and let the
-    // list answer from branch distance. The manual sheet is now only for "no
-    // fix at all".
-    setVenue(where.venue);
-    setHere(where.venue ? null : where.here);
-  }, []);
+    if (where.venue) {
+      setHere(null);
+      setPicking(false);
+      onOpenMall(where.venue.id);
+      return;
+    }
+    // Standing in no tracked mall is the normal case, not a failure: pin the
+    // point and let the list answer from walking-distance branch coordinates.
+    setHere(where.here);
+  }, [onOpenMall]);
 
   /** Steps punched today: they decide which group a ticket sits in. */
   const { doneSteps } = usePunches();
@@ -179,10 +143,9 @@ export function HomeScreen({
   );
 
   const hereIds = useMemo(() => {
-    if (venue) return new Set(benefitsAtVenue(venue.id).map((b) => b.id));
     if (here) return new Set(benefitsNear(here, WALKING_RADIUS_M).map((b) => b.id));
     return null;
-  }, [venue, here]);
+  }, [here]);
 
   // Searched over the trade and city as well as the name, because most of the
   // catalog is businesses nobody has heard of: "מכולת" and "גבעתיים" are how you
@@ -307,7 +270,7 @@ export function HomeScreen({
           ) : (
             <EmptyState
               hasPrograms={profile.program_ids.length > 0}
-              here={hereIds && !venue ? here : null}
+              here={hereIds ? here : null}
               catalogStale={catalogStale}
               onEditPrograms={onOpenSettings}
             />
@@ -325,11 +288,10 @@ export function HomeScreen({
       owned,
       profile.program_ids.length,
       query,
-      venue,
     ],
   );
 
-  const pinned = venue != null || here != null;
+  const pinned = here != null;
 
   return (
     <View style={styles.screen}>
@@ -358,30 +320,25 @@ export function HomeScreen({
             </View>
 
             <WhereAmI
-              venue={venue}
               nearby={here != null}
               count={
                 hereCount === 0 && hereNotNow > 0
                   ? countLabel(hereCount, hereNotNow)
                   : `${hereCount} הטבות כאן`
               }
-              minute={minute}
               locating={locating}
               onLocate={locate}
               onPick={() => setPicking(true)}
-              onClear={() => {
-                setVenue(null);
-                setHere(null);
-              }}
+              onClear={() => setHere(null)}
             />
 
             {picking && (
               <VenueSheet
                 countAt={countAt}
                 onChoose={(chosen) => {
-                  setVenue(chosen);
                   setHere(null);
                   setPicking(false);
+                  onOpenMall(chosen.id);
                 }}
                 onClose={() => setPicking(false)}
               />
@@ -434,100 +391,44 @@ export function HomeScreen({
 }
 
 /**
- * A stackable pair. Printed apart from a benefit: the figure is an *estimate of a
- * combination*, which is a weaker claim than a single ticket's, and the last line
- * says so rather than hiding it.
- */
-function ComboTicket({ combo, onPress }: { combo: Combo; onPress: () => void }) {
-  const [first, second] = combo.parts;
-  const firstName = displayMerchantName(first.benefit.merchant_name);
-  const secondName = displayMerchantName(second.benefit.merchant_name);
-  const estimate = `₪${Math.round(combo.estimatedSavingIls)}`;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`שילוב הטבות ב${combo.merchantName}, חיסכון משוער ${Math.round(
-        combo.estimatedSavingIls,
-      )} שקלים`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.combo, pressed && styles.pressed]}
-    >
-      <Seam />
-      <View style={styles.comboTop}>
-        <View style={styles.comboIdentity}>
-          <Text style={styles.comboLine} numberOfLines={1}>
-            אפשר לשלב ב{displayMerchantName(combo.merchantName)}
-          </Text>
-          <Text style={styles.comboName} numberOfLines={2}>
-            {first.benefit.merchant_name === second.benefit.merchant_name
-              ? `${programNames[first.benefit.program_id]} + ${programNames[second.benefit.program_id]}`
-              : `${firstName} + ${secondName}`}
-          </Text>
-        </View>
-        <View style={styles.comboFigureCol}>
-          <Text style={styles.comboFigure} numberOfLines={1}>
-            {estimate}
-          </Text>
-          {/* The figure assumes a cart, since a list screen has none. Printed under
-              the number, where no line clamp can cut it off. */}
-          <Text style={styles.comboLine}>
-            {combo.isEstimate ? `יחד, בסל של ₪${REFERENCE_BASKET_ILS}` : 'יחד'}
-          </Text>
-        </View>
-      </View>
-      <Text style={styles.comboLine} numberOfLines={1}>
-        {first.benefit.conditions.raw_text_summary}
-      </Text>
-      <Text style={styles.comboLine} numberOfLines={1}>
-        {second.benefit.conditions.raw_text_summary}
-      </Text>
-      <Text style={styles.comboVerdict} numberOfLines={2}>
-        {combo.confirmed
-          ? 'שני התקנונים מתירים כפל · ההערכה לפי הסדר הפחות מיטיב'
-          : combo.caveats.join(' · ')}
-      </Text>
-    </Pressable>
-  );
-}
-
-/**
  * "Where are you" — the foreground half of location.
  *
  * Two affordances rather than one because GPS is not reliable indoors, which
  * is exactly where a mall is: the locate button is the fast path, the manual
- * list is the one that always works. Neither needs background permission, so
- * this row does its job on a phone that refused it and inside Expo Go.
+ * list opens the dedicated in-mall filter screen directly.
  */
 function WhereAmI({
-  venue,
   nearby,
   count,
-  minute,
   locating,
   onLocate,
   onPick,
   onClear,
 }: {
-  venue: Venue | null;
   /** A fix outside every mall — a place with no name, but still a place. */
   nearby: boolean;
   count: string;
-  minute: number | null;
   locating: boolean;
   onLocate: () => void;
   onPick: () => void;
   onClear: () => void;
 }) {
-  if (venue || nearby) {
+  if (nearby) {
     return (
       <View style={styles.whereRow}>
         <View style={styles.whereActive}>
-          {/* No entry event, no minute — see `dwellMinutes`. */}
-          {minute != null && <LivePill minute={minute} />}
           <Text style={styles.whereActiveText} numberOfLines={1}>
-            {venue ? venue.name : 'קרוב אליך'} · {count}
+            קרוב אליך · {count}
           </Text>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="בחר קניון מתוך רשימה"
+          onPress={onPick}
+          style={styles.whereButton}
+        >
+          <Text style={styles.whereLabel}>קניון</Text>
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="הצג הטבות מכל המיקומים"
@@ -562,54 +463,6 @@ function WhereAmI({
       >
         <Text style={styles.whereLabel}>בחר מיקום</Text>
       </Pressable>
-    </View>
-  );
-}
-
-/** A bare 0 reads as an empty place; when the fold under it holds offers, say so. */
-function countLabel(now: number, notNow: number): string {
-  return now === 0 && notNow > 0 ? `0 עכשיו · ${notNow} לא עכשיו` : String(now);
-}
-
-/** The manual fallback: every tracked venue, tap to pin. */
-function VenueSheet({
-  countAt,
-  onChoose,
-  onClose,
-}: {
-  countAt: (venueId: string) => string;
-  onChoose: (venue: Venue) => void;
-  onClose: () => void;
-}) {
-  return (
-    <View style={styles.sheet}>
-      <View style={styles.sheetHead}>
-        <Text style={styles.sheetTitle}>איפה אתה עכשיו?</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="סגור"
-          onPress={onClose}
-          hitSlop={12}
-        >
-          <Text style={styles.sheetClose}>סגור</Text>
-        </Pressable>
-      </View>
-      <ScrollView style={styles.sheetList} nestedScrollEnabled keyboardShouldPersistTaps="handled">
-        {venues.map((v) => (
-          <Pressable
-            key={v.id}
-            accessibilityRole="button"
-            // The city as well as the name: "קניון עזריאלי" alone is three
-            // different malls in this list.
-            accessibilityLabel={`${v.name}, ${v.city}`}
-            onPress={() => onChoose(v)}
-            style={({ pressed }) => [styles.sheetRow, pressed && styles.sheetRowPressed]}
-          >
-            <Text style={styles.sheetRowName}>{v.name}</Text>
-            <Text style={styles.sheetClose}>{countAt(v.id)}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
     </View>
   );
 }
@@ -741,31 +594,6 @@ const styles = StyleSheet.create({
   },
   whereActiveText: { flexShrink: 1, fontFamily: fonts.latinText, fontSize: 14, color: ticket.onGround },
 
-  sheet: { alignSelf: 'stretch', borderWidth: 1, borderColor: ticket.muted, backgroundColor: ticket.ground2 },
-  sheetHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.s3,
-    paddingVertical: space.s2 + 2,
-    borderBottomWidth: 1,
-    borderBottomColor: ticket.rule,
-  },
-  sheetTitle: { fontFamily: fonts.display, fontSize: 17, lineHeight: 22, color: ticket.onGround },
-  sheetClose: { fontFamily: fonts.latinText, fontSize: 14, color: ticket.onGround2 },
-  sheetList: { maxHeight: 260 },
-  sheetRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 44,
-    paddingHorizontal: space.s3,
-    borderBottomWidth: 1,
-    borderBottomColor: ticket.rule,
-  },
-  sheetRowPressed: { backgroundColor: ticket.ground3 },
-  sheetRowName: { fontFamily: fonts.latinText, fontSize: 15, color: ticket.onGround },
-
   rollHead: {
     fontFamily: fonts.display,
     fontSize: 22,
@@ -776,28 +604,6 @@ const styles = StyleSheet.create({
     paddingBottom: space.s2 + 2,
     alignSelf: 'flex-start',
   },
-
-  combo: {
-    backgroundColor: COMBO_STOCK,
-    paddingHorizontal: space.s3,
-    paddingVertical: space.s3 - 2,
-    gap: space.s1,
-    alignItems: 'flex-start',
-  },
-  comboTop: { flexDirection: 'row', alignItems: 'flex-start', columnGap: space.s2 + 4, alignSelf: 'stretch' },
-  comboIdentity: { flex: 1, minWidth: 0, alignItems: 'flex-start' },
-  comboName: { fontFamily: fonts.text, fontSize: 22, lineHeight: 27, color: ticket.ink },
-  comboLine: { fontFamily: fonts.latinText, fontSize: 13.5, lineHeight: 19, color: ticket.ink2 },
-  comboFigureCol: { alignItems: 'flex-end', flexShrink: 0 },
-  comboFigure: {
-    fontFamily: fonts.display,
-    fontSize: 44,
-    lineHeight: 46,
-    color: ticket.ink,
-    writingDirection: 'ltr',
-    fontVariant: ['tabular-nums', 'lining-nums'],
-  },
-  comboVerdict: { fontFamily: fonts.display, fontSize: 14, lineHeight: 19, color: ticket.ink, marginTop: space.s1 },
 
   fold: {
     flexDirection: 'row',

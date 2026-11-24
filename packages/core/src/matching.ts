@@ -585,7 +585,7 @@ export interface RankOptions {
  * `max_discount` is deliberately ignored: a cap only bites above a basket size
  * we do not know here, and it already reaches the reader as a condition chip.
  */
-function savingRate(benefit: Benefit): number | null {
+export function savingRate(benefit: Benefit): number | null {
   switch (benefit.type) {
     case 'percent':
     case 'cashback':
