@@ -41,10 +41,42 @@
   },
   {
     "id": "grand_kanyon_haifa",
-    "name": "גרנד קניון חיפה",
+    "name": "עופר גרנד קניון חיפה",
     "city": "חיפה",
-    "lat": 32.7866,
-    "lng": 35.0209,
+    "lat": 32.7897,
+    "lng": 35.0078,
+    "radius_m": 250
+  },
+  {
+    "id": "azrieli_haifa",
+    "name": "קניון עזריאלי חיפה",
+    "city": "חיפה",
+    "lat": 32.7897,
+    "lng": 34.9652,
+    "radius_m": 250
+  },
+  {
+    "id": "hutzot_hamifratz",
+    "name": "עופר חוצות המפרץ אאוטלט",
+    "city": "חיפה",
+    "lat": 32.8097,
+    "lng": 35.0535,
+    "radius_m": 350
+  },
+  {
+    "id": "kiryon_kiryat_bialik",
+    "name": "עופר הקריון",
+    "city": "קריית ביאליק",
+    "lat": 32.8421,
+    "lng": 35.0909,
+    "radius_m": 300
+  },
+  {
+    "id": "cinemall_haifa",
+    "name": "סינמול לב המפרץ",
+    "city": "חיפה",
+    "lat": 32.7931,
+    "lng": 35.0368,
     "radius_m": 250
   },
   {
