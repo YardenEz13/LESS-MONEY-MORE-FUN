@@ -4,7 +4,7 @@ import type { Evaluation } from '@sbr/core';
 import { Ticket, stockFor } from '../components/Ticket';
 import { GhostButton, Panel, PrimaryButton, ScreenHeader, Text } from '../components/ui';
 import type { ShareResult } from '../services/shareIntent';
-import { space, ticket, type } from '../theme';
+import { border, space, ticket, type } from '../theme';
 
 interface Props {
   result: ShareResult;
@@ -92,5 +92,12 @@ const styles = StyleSheet.create({
   lede: { ...type.body, paddingHorizontal: space.s3 },
   figureInline: type.figureInline,
   watch: { paddingHorizontal: space.s3 },
-  footer: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: ticket.rule },
+  footer: {
+    flexDirection: 'row',
+    paddingHorizontal: space.s3,
+    paddingVertical: space.s2 + 2,
+    borderTopWidth: border.hairline,
+    borderTopColor: ticket.rule,
+    backgroundColor: ticket.ground,
+  },
 });

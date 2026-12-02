@@ -18,7 +18,7 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { ShareResultScreen } from './src/screens/ShareResultScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { WatchScreen } from './src/screens/WatchScreen';
-import { venuesById } from './src/services/catalog';
+import { ownedProgramIds, venuesById } from './src/services/catalog';
 import {
   refreshFencesIfMoved,
   resumeGeofencing,
@@ -364,7 +364,7 @@ function AppRoot() {
               return (
                 <BenefitDetailScreen
                   evaluation={evaluation}
-                  stock={stockFor(evaluation.benefit.program_id, profile.program_ids)}
+                  stock={stockFor(evaluation.benefit.program_id, ownedProgramIds(profile.program_ids))}
                   isMuted={profile.muted_benefit_ids.includes(evaluation.benefit.id)}
                   isRejected={profile.rejected_benefit_ids.includes(evaluation.benefit.id)}
                   onBack={() => navigation.goBack()}
@@ -392,7 +392,7 @@ function AppRoot() {
               return (
                 <TillScreen
                   evaluation={evaluation}
-                  stock={stockFor(evaluation.benefit.program_id, profile.program_ids)}
+                  stock={stockFor(evaluation.benefit.program_id, ownedProgramIds(profile.program_ids))}
                   onClose={() => navigation.goBack()}
                   onRedeemed={async () => {
                     await logEvent({ kind: 'benefit_redeemed', benefitId: evaluation.benefit.id });

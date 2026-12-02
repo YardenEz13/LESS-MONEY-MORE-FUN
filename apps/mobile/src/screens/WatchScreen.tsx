@@ -22,7 +22,7 @@ import { addWatchFromUrl, checkWatches, currentOfferIds } from '../services/watc
 import { WATCH_PRIVACY } from '../services/watchCopy';
 import { logEvent } from '../state/events';
 import { addWatch, loadWatchStore, removeWatch, updateWatch, type WatchStore } from '../state/watchlist';
-import { colors, space, ticket, type } from '../theme';
+import { border, colors, space, ticket, type, webInputReset } from '../theme';
 
 const HOUR_MS = 3_600_000;
 const MAX_MERCHANT_RESULTS = 20;
@@ -127,6 +127,7 @@ export function WatchScreen({ onBack }: Props) {
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
         <ScreenHeader eyebrow="מחיר והטבות" title="רשימת מעקב" onBack={onBack} />
@@ -135,13 +136,14 @@ export function WatchScreen({ onBack }: Props) {
           <Panel>
             <Text style={type.displaySmall}>עוד לא עוקבים אחרי כלום</Text>
             <Text style={type.body}>
-              הדביקו קישור למוצר ואנחנו נבדוק את המחיר מדי פעם ונתריע כשהוא יורד. אפשר גם
+              הדביקו קישור למוצר ונבדוק את המחיר מדי פעם כדי להתריע כשהוא יורד. אפשר גם
               לעקוב אחרי חנות כדי לשמוע על הטבה חדשה בה.
             </Text>
+            <View style={styles.panelRule} />
             <Text style={type.caption}>{WATCH_PRIVACY}</Text>
           </Panel>
         ) : (
-          <View>
+          <View style={styles.watchList}>
             {store.items.map((item) => (
               <WatchRow
                 key={item.id}
@@ -272,6 +274,7 @@ function EditPanel({ item, onChanged }: { item: WatchItem; onChanged: () => Prom
         />
         <GhostButton
           label={confirmRemove ? 'בטוח? הסר' : 'הסר'}
+          tone={confirmRemove ? 'danger' : 'default'}
           onPress={async () => {
             if (!confirmRemove) {
               setConfirmRemove(true);
@@ -301,15 +304,23 @@ function Field({
   keyboardType?: 'decimal-pad';
   invalid?: boolean;
 }) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
       <Text style={type.caption}>{label}</Text>
       <TextInput
         value={value}
         onChangeText={onChange}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         placeholder={placeholder}
-        placeholderTextColor={colors.textDisabled}
-        style={[styles.input, invalid && styles.inputInvalid]}
+        placeholderTextColor={colors.textMuted}
+        style={[
+          styles.input,
+          focused && styles.inputFocused,
+          invalid && styles.inputInvalid,
+          webInputReset,
+        ]}
         keyboardType={keyboardType}
         textAlign="right"
         accessibilityLabel={label}
@@ -324,6 +335,7 @@ function Field({
  */
 function AddWatch({ onCancel, onAdded }: { onCancel: () => void; onAdded: () => Promise<void> }) {
   const [text, setText] = useState('');
+  const [textFocused, setTextFocused] = useState(false);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -374,7 +386,11 @@ function AddWatch({ onCancel, onAdded }: { onCancel: () => void; onAdded: () => 
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <ScreenHeader eyebrow="רשימת מעקב" title="מה לעקוב?" onBack={onCancel} />
 
         <View style={styles.addField}>
@@ -384,10 +400,17 @@ function AddWatch({ onCancel, onAdded }: { onCancel: () => void; onAdded: () => 
               setText(value);
               setNote(null);
             }}
+            onFocus={() => setTextFocused(true)}
+            onBlur={() => setTextFocused(false)}
             editable={!busy}
             placeholder="הדביקו קישור, או כתבו: חולצה לבנה בזארה"
-            placeholderTextColor={colors.textDisabled}
-            style={[styles.input, styles.addInput]}
+            placeholderTextColor={colors.textMuted}
+            style={[
+              styles.input,
+              styles.addInput,
+              textFocused && styles.inputFocused,
+              webInputReset,
+            ]}
             multiline
             textAlign="right"
             accessibilityLabel="קישור למוצר או תיאור"
@@ -453,23 +476,35 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: ticket.ground },
   centered: { alignItems: 'center', justifyContent: 'center' },
   content: { paddingBottom: space.s5, gap: space.s3 },
-  footer: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: ticket.rule },
+  watchList: { borderTopWidth: border.hairline, borderColor: ticket.rule },
+  panelRule: { height: 1, alignSelf: 'stretch', backgroundColor: ticket.rule, marginVertical: space.s1 },
+  footer: {
+    flexDirection: 'row',
+    paddingHorizontal: space.s3,
+    paddingVertical: space.s2 + 2,
+    borderTopWidth: border.hairline,
+    borderTopColor: ticket.rule,
+    backgroundColor: ticket.ground,
+  },
   /* minWidth 0 so a long title wraps inside the row instead of widening it. */
   rowBody: { flex: 1, minWidth: 0, gap: 2, alignItems: 'flex-start' },
   chevron: { ...type.body, color: ticket.muted },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s2, alignSelf: 'stretch' },
-  field: { alignSelf: 'stretch', gap: 2 },
+  field: { alignSelf: 'stretch', gap: space.s1 },
   input: {
     ...type.body,
-    borderWidth: 1,
-    borderColor: ticket.muted,
+    backgroundColor: ticket.ground,
+    borderWidth: border.hairline,
+    borderColor: ticket.rule,
     paddingHorizontal: space.s3,
     paddingVertical: space.s2,
-    minHeight: 48,
+    minHeight: 46,
+    writingDirection: 'rtl',
   },
-  inputInvalid: { borderColor: colors.cardRedText },
+  inputFocused: { borderColor: ticket.ink, borderWidth: border.rule },
+  inputInvalid: { borderColor: colors.cardRedText, borderWidth: border.rule },
   addField: { paddingHorizontal: space.s3 },
-  addInput: { minHeight: 72 },
+  addInput: { minHeight: 80, backgroundColor: ticket.ground2, textAlignVertical: 'top' },
   privacy: { backgroundColor: ticket.ground3 },
   pending: { paddingVertical: space.s3, alignItems: 'center', gap: space.s1 },
   lede: { ...type.body, paddingHorizontal: space.s3 },

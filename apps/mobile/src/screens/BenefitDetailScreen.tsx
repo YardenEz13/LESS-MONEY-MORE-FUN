@@ -11,7 +11,7 @@ import { GateList, gateSummary } from '../components/Gates';
 import { Seam } from '../components/Kit';
 import { GhostButton, ListRow, Panel, PrimaryButton, ScreenHeader, Section, Text } from '../components/ui';
 import { programNames, programsById } from '../services/catalog';
-import { fonts, space, ticket, type } from '../theme';
+import { border, fonts, space, ticket, type } from '../theme';
 
 interface Props {
   evaluation: Evaluation;
@@ -41,8 +41,9 @@ export function BenefitDetailScreen({
   const { benefit, gates, actionsRequired } = evaluation;
   const { figure, unit } = formatValue(benefit);
   const saving = formatSaving(evaluation);
-  // The figure is bigger than its box on purpose, and steps down as it gets longer.
-  const bigSize = Math.round(width * 0.5 * Math.min(1, 3.5 / [...figure].length));
+  // Scale the hero figure cleanly to the viewport width without clipping off-edge.
+  const bigSize = Math.round(Math.min(width * 0.34, 132) * Math.min(1, 3.5 / [...figure].length));
+  const figureRtl = /^[֐-׿]/.test(figure);
 
   // Where this came from, in two parts, because they are two different claims.
   // `source_url` is the page we actually read — for 2731 of 2763 benefits that
@@ -53,13 +54,14 @@ export function BenefitDetailScreen({
   // the issuer.
   const listing = extractHostname(benefit.source_url) ?? benefit.source_url;
   const club = programsById.get(benefit.program_id);
+  const clubLabel = programNames[benefit.program_id] ?? benefit.program_id;
 
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <ScreenHeader
           title={benefit.merchant_name}
-          eyebrow={programNames[benefit.program_id] ?? benefit.program_id}
+          eyebrow={clubLabel}
           crestProgramId={benefit.program_id}
           onBack={onBack}
         />
@@ -70,15 +72,25 @@ export function BenefitDetailScreen({
             standing in the way, and ends on the tear line. */}
         <View>
           <View style={[styles.till, { backgroundColor: stock }]}>
-            <View style={[styles.bigBox, { height: Math.round(bigSize * 0.86) }]}>
+            <View style={styles.figureBlock}>
               <Text
-                style={[styles.bigFigure, { fontSize: bigSize, lineHeight: bigSize, top: -bigSize * 0.1, width: bigSize * 4 }]}
+                style={[
+                  styles.bigFigure,
+                  {
+                    fontSize: bigSize,
+                    lineHeight: Math.round(bigSize * 1.02),
+                    writingDirection: figureRtl ? 'rtl' : 'ltr',
+                  },
+                ]}
+                numberOfLines={1}
               >
                 {figure}
               </Text>
+              <View style={styles.unitRow}>
+                <Text style={styles.tillUnit}>{unit}</Text>
+                {saving && <Text style={styles.tillSaving}>· {saving}</Text>}
+              </View>
             </View>
-            <Text style={styles.tillUnit}>{unit}</Text>
-            {saving && <Text style={styles.tillSaving}>{saving}</Text>}
             <View style={styles.tillRule} />
             <Text style={styles.tillNote}>
               {actionsRequired.length === 0
@@ -97,8 +109,13 @@ export function BenefitDetailScreen({
             left to you, and which club it comes from. */}
         <View style={styles.strip}>
           <StripCell figure={String(gates.length)} label="תנאים" color={ticket.good} />
-          <StripCell figure={String(actionsRequired.length)} label="צעדים עליך" color={ticket.gold} divided />
-          <StripCell figure={programNames[benefit.program_id] ?? benefit.program_id} label="מועדון" color={ticket.ink} divided />
+          <StripCell
+            figure={String(actionsRequired.length)}
+            label="צעדים עליך"
+            color={actionsRequired.length > 0 ? ticket.gold : ticket.good}
+            divided
+          />
+          <StripCell figure={clubLabel} label="מועדון" color={ticket.ink} textValue divided />
         </View>
 
         <Section eyebrow={gateSummary(gates)}>
@@ -113,7 +130,7 @@ export function BenefitDetailScreen({
         </Section>
 
         <Section eyebrow="מקור ואמינות">
-          <View>
+          <View style={styles.trustList}>
             <TrustRow label="אימות אחרון" value={formatLastVerified(benefit)} />
             <TrustRow
               label="ציון חילוץ"
@@ -123,9 +140,9 @@ export function BenefitDetailScreen({
             />
             <TrustRow label="נקרא מתוך" value={listing} />
           </View>
-          <View style={styles.actions}>
+          <View style={styles.linkActions}>
             <GhostButton
-              label={`פתח את הדף ב${listing}`}
+              label={`פתח את הדף ב-${listing}`}
               onPress={() => void Linking.openURL(benefit.source_url)}
             />
             {club?.catalog_url && (
@@ -143,13 +160,13 @@ export function BenefitDetailScreen({
           {/* Placed with the source links rather than beside "I redeemed this":
               reporting is a claim that the catalog disagrees with the page above,
               so the two belong next to each other. */}
-          <View style={styles.actions}>
+          <View style={styles.reportBlock}>
             {isRejected ? (
               <Text style={type.small}>
                 דווח כשגוי. ההטבה הוסתרה ותוחזר לבדיקה בעדכון הקטלוג הבא.
               </Text>
             ) : (
-              <GhostButton label="ההטבה לא נכונה" onPress={onReport} />
+              <GhostButton label="דווח על הטבה שגויה" tone="danger" onPress={onReport} />
             )}
           </View>
         </Section>
@@ -157,21 +174,36 @@ export function BenefitDetailScreen({
 
       <View style={styles.footer}>
         <PrimaryButton label="מצב קופה" onPress={onTill} />
-        <GhostButton label="מימשתי" onPress={onRedeemed} style={styles.mute} />
+        <GhostButton label="מימשתי" onPress={onRedeemed} style={styles.footerBtn} />
         <GhostButton
           label={isMuted ? 'בטל השתקה' : 'השתק'}
           onPress={onToggleMute}
-          style={styles.mute}
+          style={styles.footerBtn}
         />
       </View>
     </View>
   );
 }
 
-function StripCell({ figure, label, color, divided }: { figure: string; label: string; color: string; divided?: boolean }) {
+function StripCell({
+  figure,
+  label,
+  color,
+  textValue,
+  divided,
+}: {
+  figure: string;
+  label: string;
+  color: string;
+  textValue?: boolean;
+  divided?: boolean;
+}) {
   return (
     <View style={[styles.cell, divided && styles.cellDivided]}>
-      <Text style={[styles.cellFigure, { color }]} numberOfLines={1}>
+      <Text
+        style={[textValue ? styles.cellText : styles.cellFigure, { color }]}
+        numberOfLines={textValue ? 2 : 1}
+      >
         {figure}
       </Text>
       <Text style={styles.cellLabel}>{label}</Text>
@@ -191,22 +223,29 @@ function TrustRow({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: ticket.ground },
   content: { paddingBottom: space.s5, gap: space.s3 },
-  till: { paddingHorizontal: space.s3, paddingVertical: space.s3, gap: space.s1, alignItems: 'flex-start' },
-  tillValue: { flexDirection: 'row', alignItems: 'baseline', gap: space.s2 },
-  bigBox: { alignSelf: 'stretch', height: 190, overflow: 'hidden' },
+  till: {
+    paddingHorizontal: space.s3,
+    paddingTop: space.s3,
+    paddingBottom: space.s3 + 4,
+    gap: space.s2,
+    alignItems: 'flex-start',
+  },
+  figureBlock: { alignSelf: 'stretch', alignItems: 'flex-start', gap: 2 },
   bigFigure: {
-    position: 'absolute',
-    left: -8,
     fontFamily: fonts.display,
     color: ticket.ink,
-    writingDirection: 'ltr',
     fontVariant: ['tabular-nums', 'lining-nums'],
   },
-  dateLine: { ...type.caption, paddingHorizontal: space.s3 },
-  tillUnit: { ...type.bodyStrong, fontSize: 17, color: ticket.ink2 },
-  tillSaving: { ...type.small, color: ticket.ink2 },
-  tillRule: { height: 1, alignSelf: 'stretch', backgroundColor: ticket.ink2, marginVertical: space.s3 - 2 },
+  unitRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.s2 },
+  dateLine: { ...type.caption, paddingHorizontal: space.s3, marginTop: -space.s1 },
+  tillUnit: { fontFamily: fonts.textBold, fontSize: 18, lineHeight: 24, color: ticket.ink },
+  tillSaving: { fontFamily: fonts.textMedium, fontSize: 15, lineHeight: 20, color: ticket.ink2 },
+  tillRule: { height: 1, alignSelf: 'stretch', backgroundColor: 'rgba(20, 16, 31, 0.28)', marginVertical: space.s1 },
   tillNote: { ...type.bodyStrong, color: ticket.ink },
+  trustList: {
+    borderTopWidth: border.hairline,
+    borderColor: ticket.rule,
+  },
   /**
    * The label is two fixed words and never earns a break; the value is the
    * variable half, so it is the one that gives. `minWidth: 0` is the part that
@@ -214,16 +253,58 @@ const styles = StyleSheet.create({
    * width, so an unbreakable value pushes the row past the screen instead of
    * wrapping inside it.
    */
-  trustLabel: { flexShrink: 0 },
+  trustLabel: { flexShrink: 0, color: ticket.onGround2 },
   trustValue: { flex: 1, minWidth: 0, textAlign: 'left' },
-  actions: { paddingHorizontal: space.s3, gap: space.s2, alignItems: 'flex-start' },
+  linkActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: space.s3,
+    gap: space.s2,
+  },
+  reportBlock: {
+    paddingHorizontal: space.s3,
+    paddingTop: space.s1,
+    alignItems: 'flex-start',
+  },
   disclaimer: { ...type.caption, marginHorizontal: space.s3 },
-  strip: { flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1, borderColor: ticket.rule },
-  cell: { flex: 1, alignItems: 'center', paddingVertical: space.s2 + 4, paddingHorizontal: space.s2 },
-  cellDivided: { borderStartWidth: 1, borderStartColor: ticket.rule },
-  cellFigure: { fontFamily: fonts.display, fontSize: 30, lineHeight: 34 },
-  cellLabel: { fontFamily: fonts.latinText, fontSize: 13, lineHeight: 18, color: ticket.onGround2 },
-  footer: { flexDirection: 'row', alignItems: 'center', columnGap: space.s2, paddingHorizontal: space.s3 - 4, paddingVertical: space.s2 + 2, borderTopWidth: 1, borderTopColor: ticket.rule },
-
-  mute: { alignSelf: 'stretch', justifyContent: 'center', minHeight: 56 },
+  strip: {
+    flexDirection: 'row',
+    borderTopWidth: border.hairline,
+    borderBottomWidth: border.hairline,
+    borderColor: ticket.rule,
+    backgroundColor: ticket.ground2,
+  },
+  cell: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: space.s2 + 4,
+    paddingHorizontal: space.s2,
+    gap: 2,
+  },
+  cellDivided: { borderStartWidth: border.hairline, borderStartColor: ticket.rule },
+  cellFigure: {
+    fontFamily: fonts.display,
+    fontSize: 30,
+    lineHeight: 34,
+    fontVariant: ['tabular-nums', 'lining-nums'],
+  },
+  cellText: {
+    fontFamily: fonts.textBold,
+    fontSize: 14.5,
+    lineHeight: 18,
+    textAlign: 'center',
+  },
+  cellLabel: { fontFamily: fonts.latinText, fontSize: 12.5, lineHeight: 16, color: ticket.onGround2 },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    columnGap: space.s2,
+    paddingHorizontal: space.s3,
+    paddingVertical: space.s2 + 2,
+    borderTopWidth: border.hairline,
+    borderTopColor: ticket.rule,
+    backgroundColor: ticket.ground,
+  },
+  footerBtn: { alignSelf: 'stretch', justifyContent: 'center', minHeight: 54 },
 });
