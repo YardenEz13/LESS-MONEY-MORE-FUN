@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text as RNText, View } from 'react-native';
+import { StyleSheet, Text as RNText, View, type TextStyle } from 'react-native';
 import { programsById } from '../services/catalog';
 import { colors, crestColors, crestFallback, fonts, ticket } from '../theme';
 
@@ -66,12 +66,11 @@ export function Seam() {
     // Decoration: a screen reader would otherwise read out eighty dots.
     <View
       style={styles.seam}
-      pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       aria-hidden
     >
-      <RNText style={styles.seamDots} numberOfLines={1} allowFontScaling={false}>
+      <RNText style={styles.seamDots} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>
         {'●'.repeat(80)}
       </RNText>
     </View>
@@ -79,14 +78,25 @@ export function Seam() {
 }
 
 const styles = StyleSheet.create({
-  seam: { position: 'absolute', top: -4, left: 0, right: 0, height: 8, overflow: 'hidden', alignItems: 'center' },
+  seam: {
+    position: 'absolute',
+    top: -4,
+    left: 0,
+    right: 0,
+    height: 8,
+    overflow: 'hidden',
+    alignItems: 'center',
+    pointerEvents: 'none',
+  },
   seamDots: {
-    fontSize: 7,
+    fontSize: 6.5,
     lineHeight: 8,
     letterSpacing: 8,
     color: ticket.ground,
     includeFontPadding: false,
-  },
+    // Clip cleanly on web without rendering a trailing truncation ellipsis.
+    textOverflow: 'clip',
+  } as TextStyle,
   crest: {
     flexShrink: 0,
     alignItems: 'center',

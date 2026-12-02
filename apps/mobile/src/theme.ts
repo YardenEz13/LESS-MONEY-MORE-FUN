@@ -61,10 +61,10 @@ export const ticket = {
   void: '#79000C',
   /** The step still yours to do. The loudest thing on a ticket. */
   punch: stock.marigold,
-  /** Deep, readable-as-text tones for numbers on paper. */
-  good: '#1F8F60',
-  gold: '#8A6500',
-  blue: '#3A9CC4',
+  /** Deep, readable-as-text tones for numbers and verdicts on paper (WCAG AA 4.5:1+). */
+  good: '#146C47',
+  gold: '#7A5600',
+  blue: '#186382',
 } as const;
 
 /** The overprint: a flat band under a stock, the same hue one step down. */
@@ -107,7 +107,7 @@ export const colors = {
 
   textPrimary: ticket.onGround,
   textMuted: ticket.muted,
-  textDisabled: '#7A748C',
+  textDisabled: '#5E5773',
   /** Ink: any text drawn on a stock, mint or sky fill. */
   textInverse: ticket.ink,
   textMutedInverse: ticket.ink2,
@@ -282,7 +282,7 @@ export const type = {
     fontFamily: fonts.displayBold,
     fontSize: 22,
     lineHeight: 26,
-    color: colors.cardYellow,
+    color: ticket.gold,
   },
   tableValue: {
     ...numeric,
@@ -375,6 +375,13 @@ export const gateGlyph: Record<GateTone, string> = {
  * asking exactly this question, and "תלוי בכם" answers it in a way a yellow
  * rectangle alone does not.
  */
+/**
+ * Flat-system web input reset: removes the default browser rounded glow so the
+ * input's own 2px ink focus border acts as the sharp 90° focus indicator.
+ */
+export const webInputReset: TextStyle =
+  Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as TextStyle) : {};
+
 export const gateVerdict: Record<GateTone, string> = {
   met: 'מתקיים',
   action: 'תלוי בכם',

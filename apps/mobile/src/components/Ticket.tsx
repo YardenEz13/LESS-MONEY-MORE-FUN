@@ -5,6 +5,7 @@ import {
   displayMerchantName,
   formatLastVerified,
   formatValue,
+  PUBLIC_PROGRAM_ID,
   ticketFace,
   type Evaluation,
   type HoleState,
@@ -112,11 +113,15 @@ export const Ticket = memo(function Ticket({ evaluation: given, size, stock, onP
   const face = ticketFace(evaluation);
   const name = displayMerchantName(benefit.merchant_name);
   const club = programNames[benefit.program_id] ?? benefit.program_id;
+  const isPublic = benefit.program_id === PUBLIC_PROGRAM_ID;
+  const sourceLine = isPublic
+    ? `מבצע פתוח לכולם · ${formatLastVerified(benefit)}`
+    : `בכרטיס ${club} · ${formatLastVerified(benefit)}`;
   const place = merchantLine(benefit.merchant_id);
 
   // The head ticket leads, but it must not fill the screen: at 150 a phone showed
   // one offer and nothing under it.
-  const base = size === 'big' ? Math.min(width * 0.26, 96) : size === 'mid' ? 60 : 30;
+  const base = size === 'big' ? Math.min(width * 0.25, 92) : size === 'mid' ? 56 : 30;
   // Display figures run to "עד 3.5%": shrink what is long, since the web build has
   // no `adjustsFontSizeToFit` to fall back on.
   const figureSize = Math.round(base * Math.min(1, 3.5 / [...figure].length));
@@ -125,7 +130,7 @@ export const Ticket = memo(function Ticket({ evaluation: given, size, stock, onP
       <Text
         style={[
           styles.figure,
-          { fontSize: figureSize, lineHeight: figureSize * 1.02 },
+          { fontSize: figureSize, lineHeight: Math.round(figureSize * 1.04) },
           // "עד 15%" starts in Hebrew and has to read from the right.
           { writingDirection: /^[֐-׿]/.test(figure) ? 'rtl' : 'ltr' },
         ]}
@@ -137,13 +142,13 @@ export const Ticket = memo(function Ticket({ evaluation: given, size, stock, onP
     </View>
   );
 
-  const label = `${figure} ${unit} ב${name}, ${face.stamp ? `${face.stamp}, ` : ''}${face.verdict}, בכרטיס ${club}`;
+  const label = `${figure} ${unit} ב${name}, ${face.stamp ? `${face.stamp}, ` : ''}${face.verdict}, ${isPublic ? 'מבצע פתוח לכולם' : `בכרטיס ${club}`}`;
   const background = { backgroundColor: face.state === 'blocked' ? ticket.dead : stock };
   // The overprint under a live ticket; a blocked one stays flat.
   const depth =
     face.state === 'blocked'
       ? null
-      : { borderBottomColor: deepOf(stock), ...(size === 'big' ? { borderBottomWidth: 8 } : null) };
+      : { borderBottomColor: deepOf(stock), ...(size === 'big' ? { borderBottomWidth: 7 } : null) };
 
   if (size === 'slim') {
     return (
@@ -168,11 +173,13 @@ export const Ticket = memo(function Ticket({ evaluation: given, size, stock, onP
     );
   }
 
-  const holeSize = size === 'big' ? 44 : 36;
+  const holeSize = size === 'big' ? 42 : 34;
   const keyOf = (code: string) => `${benefit.id}:${code}`;
   const punchable = (hole: (typeof face.holes)[number]) =>
     hole.state === 'open' || punched.has(keyOf(hole.code));
   // The stub: torn off along a perforation, notched at both edges like a real ticket.
+  // Rendered as a sibling of the main Pressable so punchable holes never nest a
+  // <button> inside another <button> on web.
   const rail = face.holes.length > 0 && (
     <View style={styles.rail}>
       <Seam />
@@ -206,83 +213,100 @@ export const Ticket = memo(function Ticket({ evaluation: given, size, stock, onP
         </Text>
       )}
       <Text style={styles.line} numberOfLines={1}>
-        בכרטיס {club}, {formatLastVerified(benefit)}
+        {sourceLine}
       </Text>
     </>
   );
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityActions={face.holes.filter(punchable).map((h) => ({
-        name: h.code,
-        label: h.state === 'open' ? `לנקב: ${h.label}` : `לבטל ניקוב: ${h.label}`,
-      }))}
-      onAccessibilityAction={(e) => punch(keyOf(e.nativeEvent.actionName))}
-      onPress={() => onPress(evaluation)}
-      style={({ pressed }) => [styles.ticket, background, depth, pressed && styles.pressedDown]}
-    >
+    <View style={[styles.ticketWrap, background, depth]}>
       <Seam />
-      {size === 'big' ? (
-        <>
-          <View style={styles.identity}>{identity}</View>
-          <View style={styles.bigRow}>
-            <Text style={styles.verdictBig}>{face.verdict}</Text>
-            {figureNode}
-          </View>
-        </>
-      ) : (
-        <>
-          <View style={styles.midRow}>
-            <View style={[styles.identity, styles.grow]}>{identity}</View>
-            {figureNode}
-          </View>
-          <Text style={styles.verdict}>{face.verdict}</Text>
-        </>
-      )}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityActions={face.holes.filter(punchable).map((h) => ({
+          name: h.code,
+          label: h.state === 'open' ? `לנקב: ${h.label}` : `לבטל ניקוב: ${h.label}`,
+        }))}
+        onAccessibilityAction={(e) => punch(keyOf(e.nativeEvent.actionName))}
+        onPress={() => onPress(evaluation)}
+        style={({ pressed }) => [styles.ticketBody, pressed && styles.pressed]}
+      >
+        {size === 'big' ? (
+          <>
+            <View style={styles.identity}>{identity}</View>
+            <View style={styles.bigRow}>
+              <Text style={styles.verdictBig}>{face.verdict}</Text>
+              {figureNode}
+            </View>
+          </>
+        ) : (
+          <>
+            <View style={styles.midRow}>
+              <View style={[styles.identity, styles.grow]}>{identity}</View>
+              {figureNode}
+            </View>
+            <Text style={styles.verdict}>{face.verdict}</Text>
+          </>
+        )}
+      </Pressable>
       {rail}
-    </Pressable>
+    </View>
   );
 });
 
 const styles = StyleSheet.create({
-  ticket: { paddingHorizontal: space.s3, paddingTop: space.s3, paddingBottom: space.s2 + 4, borderBottomWidth: 5 },
-  pressed: { opacity: 0.86 },
-  /* The ticket drops onto its overprint, as a press does. */
-  pressedDown: { transform: [{ translateY: 3 }] },
+  ticketWrap: { borderBottomWidth: 5 },
+  ticketBody: {
+    paddingHorizontal: space.s3,
+    paddingTop: space.s3,
+    paddingBottom: space.s2 + 4,
+  },
+  pressed: { opacity: 0.88 },
+  /* The hole drops onto its wall on press. */
+  pressedDown: { transform: [{ translateY: 2 }] },
   grow: { flex: 1, minWidth: 0 },
   /* flex-start so a Latin or number-only line aligns with a Hebrew one: see ui.tsx. */
-  identity: { alignItems: 'flex-start' },
+  identity: { alignItems: 'flex-start', gap: 2 },
   midRow: { flexDirection: 'row', alignItems: 'flex-start', columnGap: space.s2 + 4 },
-  bigRow: { flexDirection: 'row', alignItems: 'flex-end', columnGap: space.s2 + 4 },
+  bigRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    columnGap: space.s2 + 4,
+    marginTop: space.s2,
+  },
 
-  nameBig: { fontFamily: fonts.text, fontSize: 31, lineHeight: 36, color: ticket.ink },
-  name: { fontFamily: fonts.text, fontSize: 25, lineHeight: 29, color: ticket.ink },
+  nameBig: { fontFamily: fonts.textBold, fontSize: 28, lineHeight: 33, color: ticket.ink },
+  name: { fontFamily: fonts.textBold, fontSize: 22, lineHeight: 27, color: ticket.ink },
   line: { fontFamily: fonts.latinText, fontSize: 13.5, lineHeight: 19, color: ticket.ink2 },
 
   figureCol: { alignItems: 'flex-end', flexShrink: 0 },
   figure: { fontFamily: fonts.display, color: ticket.ink, fontVariant: ['tabular-nums', 'lining-nums'] },
-  unit: { fontFamily: fonts.latinText, fontSize: 13, lineHeight: 17, color: ticket.ink2 },
+  unit: { fontFamily: fonts.textMedium, fontSize: 13.5, lineHeight: 17, color: ticket.ink2 },
 
-  verdict: { fontFamily: fonts.display, fontSize: 17, lineHeight: 22, color: ticket.ink, marginTop: space.s2 },
+  verdict: {
+    fontFamily: fonts.display,
+    fontSize: 17,
+    lineHeight: 22,
+    color: ticket.ink,
+    marginTop: space.s2,
+  },
   verdictBig: {
     flex: 1,
     minWidth: 0,
     fontFamily: fonts.display,
-    fontSize: 25,
-    lineHeight: 29,
+    fontSize: 24,
+    lineHeight: 28,
     color: ticket.ink,
-    marginBottom: space.s4,
+    marginBottom: space.s1,
   },
 
   rail: {
     flexDirection: 'row',
     columnGap: space.s1,
-    marginTop: space.s3,
-    marginHorizontal: -space.s3,
     paddingHorizontal: space.s3,
-    paddingTop: space.s3,
+    paddingTop: space.s3 - 2,
+    paddingBottom: space.s2 + 4,
   },
   /* Half off the ticket's edge, in the ground colour: a bite out of the stock. */
   notch: {
