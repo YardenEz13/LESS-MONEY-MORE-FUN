@@ -2,10 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { matchesQuery, type Program, type UserProfile } from '@sbr/core';
 import { Crest } from '../components/Kit';
-import { ListRow, PrimaryButton, ScreenHeader, SearchField, Section, Text } from '../components/ui';
+import { PrimaryButton, ScreenHeader, SearchField, Section, Text } from '../components/ui';
 import { benefits, programs } from '../services/catalog';
 import { toggleProgram } from '../state/profile';
-import { colors, fonts, space, ticket, type } from '../theme';
+import { border, colors, fonts, space, ticket, type } from '../theme';
 
 /**
  * `public` is deliberately absent. It is granted to everyone rather than
@@ -71,18 +71,25 @@ export function OnboardingScreen({ profile, onChange, onDone }: Props) {
   return (
     <View style={styles.screen}>
       <ScreenHeader eyebrow="הגדרה חד-פעמית" title="מה יש לך בארנק?">
-        <Text style={styles.count}>
-          <Text style={styles.countFigure}>{selected}</Text>
-          {'  '}
-          {selected === 1 ? 'מועדון נבחר' : 'מועדונים נבחרו'}
-        </Text>
+        <View style={[styles.countPill, selected > 0 && styles.countPillActive]}>
+          <Text style={[styles.countFigure, selected > 0 && styles.countFigureActive]}>
+            {selected}
+          </Text>
+          <Text style={[styles.countLabel, selected > 0 && styles.countLabelActive]}>
+            {selected === 1 ? 'מועדון נבחר' : 'מועדונים נבחרו'}
+          </Text>
+        </View>
       </ScreenHeader>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.intro}>
-          <Text style={type.body}>
-            סמן את המועדונים והכרטיסים שברשותך. לא נשאל ת״ז, סיסמה או מספר כרטיס — הסימון נשמר
-            במכשיר שלך ולא נשלח לשום מקום.
+          <Text style={styles.introText}>
+            סמן את המועדונים והכרטיסים שברשותך. בלי ת״ז, בלי סיסמה ובלי מספר כרטיס — הסימון נשמר
+            במכשיר שלך בלבד.
           </Text>
         </View>
 
@@ -96,14 +103,14 @@ export function OnboardingScreen({ profile, onChange, onDone }: Props) {
         {matchCount === 0 && query.trim() !== '' && (
           <View style={styles.intro}>
             <Text style={type.body}>
-              {`לא נמצא מועדון שמתאים ל״${query.trim()}״. יש כאן רק מועדונים שיש להם הטבות בקטלוג.`}
+              {`לא נמצא מועדון שמתאים ל״${query.trim()}״. מוצגים כאן רק מועדונים שיש להם הטבות בקטלוג.`}
             </Text>
           </View>
         )}
 
         {shownSections.map((section) => (
           <Section key={section.category} eyebrow={SECTION_TITLES[section.category] ?? ''}>
-            <View>
+            <View style={styles.sectionList}>
               {section.items.map((program) => (
                 <ProgramRow
                   key={program.id}
@@ -138,46 +145,103 @@ function ProgramRow({
   onPress: () => void;
 }) {
   return (
-    <ListRow
+    <Pressable
       accessibilityRole="checkbox"
       /* aria-checked, not accessibilityState — see the note in components/ui. */
       aria-checked={selected}
       accessibilityLabel={program.name}
       onPress={onPress}
-      selected={selected}
+      style={({ pressed }) => [
+        styles.programRow,
+        selected && styles.programRowSelected,
+        pressed && styles.programRowPressed,
+      ]}
     >
       <View style={[styles.box, selected && styles.boxOn]}>
         {selected && <Text style={styles.check}>✓</Text>}
       </View>
-      {/* The crest the club carries elsewhere, shown at the moment the reader
-          picks it — so the badge two screens later is already one they chose. */}
-      <Crest programId={program.id} size={24} />
       <View style={styles.rowText}>
         <Text style={type.bodyStrong}>{program.name}</Text>
         {program.hint && <Text style={type.caption}>{program.hint}</Text>}
       </View>
-    </ListRow>
+      {/* The crest sits on the trailing edge so the leading checkbox stays uncluttered. */}
+      <Crest programId={program.id} size={26} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: ticket.ground },
-  content: { paddingTop: space.s2, paddingBottom: space.s5, gap: space.s3 },
+  content: { paddingTop: space.s1, paddingBottom: space.s5, gap: space.s3 - 4 },
   intro: { paddingHorizontal: space.s3, gap: space.s2 },
-  /* The roll's count line: a quiet sentence with the number in marigold display. */
-  count: { fontFamily: fonts.latinText, fontSize: 15, lineHeight: 22, color: ticket.onGround2 },
-  countFigure: { ...type.figureInline },
+  introText: { ...type.small, color: ticket.onGround2 },
+  countPill: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: space.s1 + 2,
+    paddingHorizontal: space.s2 + 2,
+    paddingVertical: space.s1,
+    backgroundColor: ticket.ground2,
+    borderWidth: border.hairline,
+    borderColor: ticket.rule,
+  },
+  countPillActive: {
+    backgroundColor: colors.surfacePrimary,
+    borderColor: colors.surfacePrimary,
+  },
+  countFigure: {
+    fontFamily: fonts.display,
+    fontSize: 22,
+    lineHeight: 24,
+    color: ticket.onGround,
+    fontVariant: ['tabular-nums', 'lining-nums'],
+    writingDirection: 'ltr',
+  },
+  countFigureActive: { color: ticket.ink },
+  countLabel: { fontFamily: fonts.textMedium, fontSize: 13.5, lineHeight: 19, color: ticket.onGround2 },
+  countLabelActive: { color: ticket.ink },
+  sectionList: {
+    borderTopWidth: border.hairline,
+    borderColor: ticket.rule,
+  },
+  programRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s3 - 4,
+    minHeight: 56,
+    paddingHorizontal: space.s3,
+    paddingVertical: space.s2 + 2,
+    borderBottomWidth: border.hairline,
+    borderBottomColor: ticket.rule,
+    backgroundColor: ticket.ground,
+  },
+  programRowSelected: {
+    backgroundColor: ticket.ground2,
+    borderStartWidth: border.marker,
+    borderStartColor: colors.surfacePrimary,
+    paddingStart: space.s3 - border.marker,
+  },
+  programRowPressed: { backgroundColor: ticket.ground3 },
   /* flex-start so Latin club names ("Max") align with Hebrew ones — see ui.tsx. */
-  rowText: { flex: 1, gap: 1, alignItems: 'flex-start' },
+  rowText: { flex: 1, minWidth: 0, gap: 1, alignItems: 'flex-start' },
   box: {
     width: 22,
     height: 22,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: ticket.muted,
+    backgroundColor: ticket.ground,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
-  boxOn: { backgroundColor: colors.surfacePrimary, borderColor: colors.surfacePrimary },
-  check: { color: colors.textInverse, fontSize: 13, lineHeight: 16 },
-  footer: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: ticket.rule },
+  boxOn: { backgroundColor: colors.surfacePrimary, borderColor: ticket.ink },
+  check: { color: colors.textInverse, fontFamily: fonts.textBold, fontSize: 13, lineHeight: 16 },
+  footer: {
+    flexDirection: 'row',
+    paddingHorizontal: space.s3,
+    paddingVertical: space.s2 + 2,
+    borderTopWidth: border.hairline,
+    borderTopColor: ticket.rule,
+    backgroundColor: ticket.ground,
+  },
 });

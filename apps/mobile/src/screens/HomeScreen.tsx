@@ -29,9 +29,10 @@ import {
   ownedProgramIds,
   programNames,
 } from '../services/catalog';
+import { isAdvisorConfigured } from '../services/advisor';
 import { currentVenue } from '../services/geofencing';
 import { usePunches } from '../state/punches';
-import { deepOf, fonts, space, stock, ticket } from '../theme';
+import { border, colors, deepOf, fonts, space, stock, ticket } from '../theme';
 
 /**
  * How far "here" reaches when the fix lands outside every mall.
@@ -44,7 +45,7 @@ import { deepOf, fonts, space, stock, ticket } from '../theme';
 const WALKING_RADIUS_M = 500;
 
 type Row =
-  | { kind: 'head'; key: string; title: string }
+  | { kind: 'head'; key: string; title: string; count: number }
   | { kind: 'ticket'; key: string; evaluation: Evaluation; size: TicketSize }
   | { kind: 'combo'; key: string; combo: Combo }
   | { kind: 'empty'; key: string }
@@ -183,14 +184,14 @@ export function HomeScreen({
     // One big ticket: the answer. Then the combos, then everything else mid, so
     // the first thing that needs doing is not several screens down.
     if (ready.length > 0) {
-      out.push({ kind: 'head', key: 'head-ready', title: 'תקף עכשיו' });
+      out.push({ kind: 'head', key: 'head-ready', title: 'תקף עכשיו', count: ready.length });
       ready.forEach((e, i) => {
         out.push(toRow(e, i === 0 ? 'big' : 'mid'));
         if (i === 0) out.push(...comboRows);
       });
     }
     if (steps.length > 0) {
-      out.push({ kind: 'head', key: 'head-steps', title: 'עוד צעד ממך' });
+      out.push({ kind: 'head', key: 'head-steps', title: 'עוד צעד ממך', count: steps.length });
       if (ready.length === 0) out.push(...comboRows);
       steps.forEach((e) => out.push(toRow(e, 'mid')));
     }
@@ -230,9 +231,12 @@ export function HomeScreen({
       switch (item.kind) {
         case 'head':
           return (
-            <Text accessibilityRole="header" style={styles.rollHead}>
-              {item.title}
-            </Text>
+            <View style={styles.rollHeadRow}>
+              <Text accessibilityRole="header" style={styles.rollHead}>
+                {item.title}
+              </Text>
+              <Text style={styles.rollCount}>{item.count}</Text>
+            </View>
           );
         case 'ticket':
           return (
@@ -292,6 +296,7 @@ export function HomeScreen({
   );
 
   const pinned = here != null;
+  const advisorReady = isAdvisorConfigured();
 
   return (
     <View style={styles.screen}>
@@ -315,8 +320,8 @@ export function HomeScreen({
                 how many wait on a step from you, and how many clubs this is drawn from. */}
             <View style={styles.stats}>
               <Stat figure={readyCount} label="מוכנות" color={ticket.good} />
-              <Stat figure={evaluations.length - readyCount} label="דורשות צעד" color={ticket.gold} />
-              <Stat figure={owned.length} label="מועדונים" color={ticket.blue} />
+              <Stat figure={evaluations.length - readyCount} label="דורשות צעד" color={ticket.gold} divided />
+              <Stat figure={owned.length} label="מועדונים" color={ticket.blue} divided />
             </View>
 
             <WhereAmI
@@ -345,10 +350,8 @@ export function HomeScreen({
             )}
 
             {/* Geofencing armed is the one genuinely live state in the app, so it
-                gets the live marker. Off is plain words: a pill that is always
-                there stops meaning "now". */}
-            {/* Off is a way in, not a dead end: the settings screen holds the
-                retry and the jump to the OS permission page. */}
+                gets the live marker. Off is a structured banner that links straight
+                to settings. */}
             {geofenceActive ? (
               <View style={styles.geofence}>
                 <LivePill />
@@ -359,7 +362,11 @@ export function HomeScreen({
                 accessibilityRole="button"
                 accessibilityLabel={`${geofenceStatus}. להפעלת התזכורת`}
                 onPress={onOpenSettings}
-                style={[styles.geofence, styles.geofenceOff]}
+                style={({ pressed }) => [
+                  styles.geofence,
+                  styles.geofenceOff,
+                  pressed && styles.geofenceOffPressed,
+                ]}
               >
                 <Text style={styles.geofenceText}>{geofenceStatus}</Text>
                 <Text style={styles.geofenceAction}>להפעלה</Text>
@@ -369,6 +376,7 @@ export function HomeScreen({
             <View style={styles.searchRow}>
               <SearchField
                 tone="ink"
+                compact
                 value={query}
                 onChange={setQuery}
                 placeholder="חיפוש בית עסק, תחום או עיר"
@@ -383,7 +391,7 @@ export function HomeScreen({
       <View style={styles.actions}>
         <BarAction label="מדדים" onPress={onOpenStats} />
         <BarAction label="מעקב" onPress={onOpenWatch} />
-        <BarAction label="שאל" onPress={onOpenAdvisor} primary />
+        <BarAction label="שאל" onPress={onOpenAdvisor} primary={advisorReady} />
         <BarAction label="הגדרות" onPress={onOpenSettings} />
       </View>
     </View>
@@ -447,36 +455,46 @@ function WhereAmI({
         accessibilityLabel="אתר את המיקום שלי"
         onPress={onLocate}
         disabled={locating}
-        style={styles.whereButton}
+        style={({ pressed }) => [styles.whereButton, styles.whereButtonPrimary, pressed && styles.whereButtonPressed]}
       >
         {locating ? (
           <ActivityIndicator size="small" color={ticket.onGround} />
         ) : (
-          <Text style={styles.whereLabel}>איפה אני?</Text>
+          <Text style={styles.whereLabelPrimary}>איפה אני?</Text>
         )}
       </Pressable>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="בחר מיקום מתוך רשימה"
         onPress={onPick}
-        style={styles.whereButton}
+        style={({ pressed }) => [styles.whereButton, styles.whereButtonFill, pressed && styles.whereButtonPressed]}
       >
-        <Text style={styles.whereLabel}>בחר מיקום</Text>
+        <Text style={styles.whereLabel}>בחר קניון</Text>
       </Pressable>
     </View>
   );
 }
 
-function Stat({ figure, label, color }: { figure: number; label: string; color: string }) {
+function Stat({
+  figure,
+  label,
+  color,
+  divided,
+}: {
+  figure: number;
+  label: string;
+  color: string;
+  divided?: boolean;
+}) {
   return (
-    <View style={styles.stat}>
+    <View style={[styles.stat, divided && styles.statDivided]}>
       <Text style={[styles.statFigure, { color }]}>{figure}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
 }
 
-/** One big mint action among two small bone ones: the thumb's first choice is plain. */
+/** Bottom navigation rail: uniform baseline, flat overprint depth, mint lead when active. */
 function BarAction({ label, onPress, primary }: { label: string; onPress: () => void; primary?: boolean }) {
   const fill = primary ? stock.mint : stock.bone;
   return (
@@ -555,32 +573,59 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.86 },
 
   /* flex-start so a Latin or number-only line aligns with a Hebrew one: see ui.tsx. */
-  head: { paddingHorizontal: space.s3, paddingTop: space.s3, gap: space.s2, alignItems: 'flex-start' },
-  title: { fontFamily: fonts.display, fontSize: 40, lineHeight: 42, color: ticket.onGround },
-  count: { fontFamily: fonts.latinText, fontSize: 15, lineHeight: 22, color: ticket.onGround2 },
-  countFigure: {
-    fontFamily: fonts.display,
-    fontSize: 22,
-    color: ticket.punch,
-    fontVariant: ['tabular-nums', 'lining-nums'],
+  head: {
+    paddingHorizontal: space.s3,
+    paddingTop: space.s3,
+    paddingBottom: space.s2,
+    gap: space.s2 + 2,
+    alignItems: 'flex-start',
   },
-  geofence: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
-  geofenceText: { flexShrink: 1, fontFamily: fonts.latinText, fontSize: 13.5, lineHeight: 19, color: ticket.muted },
-  geofenceOff: { minHeight: 44, justifyContent: 'space-between' },
-  geofenceAction: { fontFamily: fonts.display, fontSize: 17, lineHeight: 22, color: ticket.ink, textDecorationLine: 'underline' },
-  /* SearchField brings its own 24dp gutter for the paper screens; here it lines up
-     with the rest of the header instead. */
-  searchRow: { alignSelf: 'stretch', marginHorizontal: -space.s4 },
+  title: { fontFamily: fonts.display, fontSize: 36, lineHeight: 40, color: ticket.onGround },
+  geofence: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s2,
+    paddingHorizontal: space.s3 - 4,
+    paddingVertical: space.s2,
+    backgroundColor: ticket.ground2,
+    borderWidth: border.hairline,
+    borderColor: ticket.rule,
+  },
+  geofenceText: { flex: 1, fontFamily: fonts.latinText, fontSize: 13.5, lineHeight: 19, color: ticket.onGround2 },
+  geofenceOff: { minHeight: 40, justifyContent: 'space-between' },
+  geofenceOffPressed: { backgroundColor: ticket.ground3 },
+  geofenceAction: {
+    fontFamily: fonts.textBold,
+    fontSize: 13.5,
+    lineHeight: 19,
+    color: ticket.ink,
+    textDecorationLine: 'underline',
+    flexShrink: 0,
+  },
+  searchRow: { alignSelf: 'stretch' },
 
   whereRow: { flexDirection: 'row', alignItems: 'center', gap: space.s2, alignSelf: 'stretch' },
   whereButton: {
     minHeight: 44,
     paddingHorizontal: space.s3,
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: ticket.muted,
+    alignItems: 'center',
+    borderWidth: border.hairline,
+    borderColor: ticket.onGround,
   },
-  whereLabel: { fontFamily: fonts.latinText, fontSize: 14, color: ticket.onGround },
+  whereButtonPrimary: {
+    flex: 1,
+    backgroundColor: stock.bone,
+    borderColor: deepOf(stock.bone),
+    borderWidth: 0,
+    borderBottomWidth: 4,
+    borderBottomColor: deepOf(stock.bone),
+  },
+  whereButtonFill: { flex: 1, backgroundColor: ticket.ground },
+  whereButtonPressed: { opacity: 0.82 },
+  whereLabel: { fontFamily: fonts.textMedium, fontSize: 14.5, color: ticket.onGround },
+  whereLabelPrimary: { fontFamily: fonts.textBold, fontSize: 14.5, color: ticket.ink },
   /* A pinned place is a fact, so it reads as a filled plate rather than an outline. */
   whereActive: {
     flex: 1,
@@ -590,60 +635,96 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.s2,
     paddingHorizontal: space.s3 - 4,
-    backgroundColor: ticket.ground3,
+    backgroundColor: colors.surfaceAccent,
   },
-  whereActiveText: { flexShrink: 1, fontFamily: fonts.latinText, fontSize: 14, color: ticket.onGround },
+  whereActiveText: { flexShrink: 1, fontFamily: fonts.textMedium, fontSize: 14, color: ticket.ink },
 
+  rollHeadRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.s3,
+    paddingTop: space.s3 + 4,
+    paddingBottom: space.s2 + 2,
+  },
   rollHead: {
     fontFamily: fonts.display,
     fontSize: 22,
     lineHeight: 27,
     color: ticket.onGround,
-    paddingHorizontal: space.s3,
-    paddingTop: space.s4,
-    paddingBottom: space.s2 + 2,
-    alignSelf: 'flex-start',
+  },
+  rollCount: {
+    fontFamily: fonts.textMedium,
+    fontSize: 13.5,
+    lineHeight: 18,
+    color: ticket.muted,
+    fontVariant: ['tabular-nums', 'lining-nums'],
   },
 
   fold: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 56,
+    minHeight: 52,
     paddingHorizontal: space.s3,
     marginTop: space.s3,
+    borderTopWidth: border.hairline,
+    borderBottomWidth: border.hairline,
+    borderColor: ticket.rule,
+    backgroundColor: ticket.ground2,
   },
-  foldTitle: { fontFamily: fonts.display, fontSize: 22, lineHeight: 27, color: ticket.onGround },
-  foldAction: { fontFamily: fonts.latinText, fontSize: 14, color: ticket.onGround2, textDecorationLine: 'underline' },
+  foldTitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 25, color: ticket.onGround },
+  foldAction: { fontFamily: fonts.textMedium, fontSize: 14, color: ticket.onGround2, textDecorationLine: 'underline' },
 
   empty: { paddingHorizontal: space.s3, paddingVertical: space.s5, gap: space.s3 - 2, alignItems: 'flex-start' },
   emptyTitle: { fontFamily: fonts.display, fontSize: 26, lineHeight: 30, color: ticket.onGround },
   emptyBody: { fontFamily: fonts.latinText, fontSize: 15, lineHeight: 22, color: ticket.onGround2 },
 
-  stats: { flexDirection: 'row', alignSelf: 'stretch', columnGap: space.s3, paddingTop: space.s1 },
-  stat: { flexDirection: 'row', alignItems: 'baseline', columnGap: space.s1 + 2 },
+  stats: {
+    flexDirection: 'row',
+    alignSelf: 'stretch',
+    borderTopWidth: border.hairline,
+    borderBottomWidth: border.hairline,
+    borderColor: ticket.rule,
+    paddingVertical: space.s2,
+  },
+  stat: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    columnGap: space.s1 + 2,
+    paddingHorizontal: space.s1,
+  },
+  statDivided: { borderStartWidth: border.hairline, borderStartColor: ticket.rule },
   statFigure: {
     fontFamily: fonts.display,
-    fontSize: 34,
-    lineHeight: 36,
+    fontSize: 28,
+    lineHeight: 30,
     fontVariant: ['tabular-nums', 'lining-nums'],
   },
   statLabel: { fontFamily: fonts.latinText, fontSize: 13, lineHeight: 18, color: ticket.onGround2 },
 
   actions: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    columnGap: space.s2 + 2,
-    paddingHorizontal: space.s3 - 4,
+    alignItems: 'stretch',
+    columnGap: space.s2,
+    paddingHorizontal: space.s3,
     paddingTop: space.s2 + 2,
-    paddingBottom: space.s3 - 4,
-    borderTopWidth: 1,
+    paddingBottom: space.s2 + 4,
+    borderTopWidth: border.hairline,
     borderTopColor: ticket.rule,
     backgroundColor: ticket.ground,
   },
-  barAction: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 4 },
-  barActionPrimary: { flex: 1.5, minHeight: 62, borderBottomWidth: 5 },
-  barActionPressed: { transform: [{ translateY: 3 }] },
-  barLabel: { fontFamily: fonts.display, fontSize: 21, lineHeight: 26, color: ticket.ink },
-  barLabelPrimary: { fontSize: 28, lineHeight: 32 },
+  barAction: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderBottomWidth: 4,
+  },
+  barActionPrimary: { flex: 1.25 },
+  barActionPressed: { transform: [{ translateY: 2 }] },
+  barLabel: { fontFamily: fonts.textBold, fontSize: 14.5, lineHeight: 20, color: ticket.ink },
+  barLabelPrimary: { fontFamily: fonts.display, fontSize: 20, lineHeight: 24 },
 });

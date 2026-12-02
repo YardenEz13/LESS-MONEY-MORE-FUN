@@ -56,7 +56,7 @@ import {
 } from '../services/catalog';
 import { currentVenue, dwellMinutes } from '../services/geofencing';
 import { usePunches } from '../state/punches';
-import { border, colors, deepOf, fonts, radius, space, stock, ticket, type } from '../theme';
+import { border, colors, deepOf, fonts, radius, space, stock, ticket, type, webInputReset } from '../theme';
 
 type Row =
   | { kind: 'head'; key: string; title: string }
@@ -96,6 +96,7 @@ export function MallScreen({
   const [filter, setFilter] = useState<MallFilterState>(DEFAULT_MALL_FILTER);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [spendText, setSpendText] = useState('');
+  const [spendFocused, setSpendFocused] = useState(false);
   const [foldOpen, setFoldOpen] = useState(false);
   const [expandedStores, setExpandedStores] = useState<Record<string, boolean>>({});
 
@@ -502,7 +503,12 @@ export function MallScreen({
                 </Text>
               </View>
               <View style={styles.storeRight}>
-                <View style={[styles.storeBadge, { backgroundColor: badgeFill }]}>
+                <View
+                  style={[
+                    styles.storeBadge,
+                    { backgroundColor: badgeFill, borderBottomColor: deepOf(badgeFill) },
+                  ]}
+                >
                   <Text style={styles.storeBadgeFigure} numberOfLines={1}>
                     {bestVal.figure}
                   </Text>
@@ -645,13 +651,14 @@ export function MallScreen({
         <>
           <View style={styles.stats}>
             <Stat figure={readyCount} label="מוכנות" color={ticket.good} />
-            <Stat figure={shownLive.length - readyCount} label="דורשות צעד" color={ticket.gold} />
-            <Stat figure={storeGroups.length} label="חנויות" color={ticket.blue} />
+            <Stat figure={shownLive.length - readyCount} label="דורשות צעד" color={ticket.gold} divided />
+            <Stat figure={storeGroups.length} label="חנויות" color={ticket.blue} divided />
           </View>
 
           <View style={styles.searchRow}>
             <SearchField
               tone="ink"
+              compact
               value={filter.query}
               onChange={(q) => setFilter((p) => ({ ...p, query: q }))}
               placeholder="חיפוש חנות, מוצר, מועדון או קופון בקניון"
@@ -668,7 +675,7 @@ export function MallScreen({
               style={styles.catBar}
             >
               <Chip
-                label="הכול"
+                label="כל התחומים"
                 count={allLive.length}
                 active={filter.categories.length === 0}
                 onPress={() => setFilter((p) => ({ ...p, categories: [] }))}
@@ -693,7 +700,7 @@ export function MallScreen({
           {/* Source split + Filter Drawer button + View toggle */}
           <View style={styles.controlsRow}>
             <View accessibilityRole="tablist" style={styles.sourceGroup}>
-              {sourceOptions.map((opt) => {
+              {sourceOptions.map((opt, idx) => {
                 const active = filter.source === opt.value;
                 return (
                   <Pressable
@@ -702,10 +709,17 @@ export function MallScreen({
                     accessibilityLabel={`${opt.label}, ${opt.count}`}
                     aria-selected={active}
                     onPress={() => setFilter((p) => ({ ...p, source: opt.value }))}
-                    style={[styles.miniChip, active && styles.miniChipActive]}
+                    style={[
+                      styles.sourceTab,
+                      idx > 0 && styles.sourceTabDivided,
+                      active && styles.sourceTabActive,
+                    ]}
                   >
-                    <Text style={[styles.miniChipText, active && styles.miniChipTextActive]}>
-                      {opt.label} {opt.count}
+                    <Text
+                      style={[styles.sourceTabText, active && styles.sourceTabTextActive]}
+                      numberOfLines={1}
+                    >
+                      {opt.label} ({opt.count})
                     </Text>
                   </Pressable>
                 );
@@ -815,6 +829,7 @@ export function MallScreen({
                 <View style={styles.chipWrap}>
                   <Chip
                     label="ללא הגבלה"
+                    compact
                     active={filter.cartAmount == null}
                     onPress={() => applySpendPreset(null)}
                   />
@@ -822,6 +837,8 @@ export function MallScreen({
                     <Chip
                       key={amt}
                       label={`₪${amt}`}
+                      ltr
+                      compact
                       active={filter.cartAmount === amt}
                       onPress={() => applySpendPreset(amt)}
                     />
@@ -831,10 +848,12 @@ export function MallScreen({
                   <TextInput
                     value={spendText}
                     onChangeText={onSpendInputChange}
+                    onFocus={() => setSpendFocused(true)}
+                    onBlur={() => setSpendFocused(false)}
                     placeholder="או הזן סכום אחר בשקלים (למשל 280)"
-                    placeholderTextColor={ticket.onGround2}
+                    placeholderTextColor={ticket.muted}
                     keyboardType="numeric"
-                    style={styles.spendInput}
+                    style={[styles.spendInput, spendFocused && styles.spendInputFocused, webInputReset]}
                     accessibilityLabel="סכום קנייה מתוכנן בשקלים"
                   />
                   {spendText.length > 0 && (
@@ -1002,11 +1021,15 @@ function Chip({
   label,
   count,
   active,
+  ltr,
+  compact,
   onPress,
 }: {
   label: string;
   count?: number;
   active: boolean;
+  ltr?: boolean;
+  compact?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -1015,9 +1038,20 @@ function Chip({
       aria-pressed={active}
       accessibilityLabel={count != null ? `${label}, ${count}` : label}
       onPress={onPress}
-      style={[styles.chip, active && styles.chipActive]}
+      style={({ pressed }) => [
+        styles.chip,
+        compact && styles.chipCompact,
+        active && styles.chipActive,
+        pressed && !active && styles.chipPressed,
+      ]}
     >
-      <Text style={[styles.chipText, active && styles.chipTextActive]}>
+      <Text
+        style={[
+          styles.chipText,
+          active && styles.chipTextActive,
+          ltr && styles.chipTextLtr,
+        ]}
+      >
         {label}
         {count != null ? ` ${count}` : ''}
       </Text>
@@ -1025,9 +1059,19 @@ function Chip({
   );
 }
 
-function Stat({ figure, label, color }: { figure: number; label: string; color: string }) {
+function Stat({
+  figure,
+  label,
+  color,
+  divided,
+}: {
+  figure: number;
+  label: string;
+  color: string;
+  divided?: boolean;
+}) {
   return (
-    <View style={styles.stat}>
+    <View style={[styles.stat, divided && styles.statDivided]}>
       <Text style={[styles.statFigure, { color }]}>{figure}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
@@ -1057,19 +1101,19 @@ const styles = StyleSheet.create({
   backLabel: { fontFamily: fonts.latinText, fontSize: 15, lineHeight: 22, color: ticket.onGround2 },
   topControls: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
   topBtn: {
-    minHeight: 40,
+    minHeight: 38,
     paddingHorizontal: space.s3 - 4,
     justifyContent: 'center',
     borderWidth: border.hairline,
-    borderColor: ticket.muted,
-    backgroundColor: ticket.ground,
+    borderColor: ticket.rule,
+    backgroundColor: ticket.ground2,
   },
-  topBtnActive: { backgroundColor: ticket.ground3 },
-  topBtnLabel: { fontFamily: fonts.latinText, fontSize: 13.5, color: ticket.onGround },
+  topBtnActive: { backgroundColor: ticket.ground3, borderColor: ticket.onGround },
+  topBtnLabel: { fontFamily: fonts.textMedium, fontSize: 13.5, color: ticket.onGround },
 
   eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: space.s2, flexWrap: 'wrap' },
-  eyebrow: { fontFamily: fonts.latinText, fontSize: 14, lineHeight: 20, color: ticket.onGround2 },
-  title: { fontFamily: fonts.display, fontSize: 36, lineHeight: 40, color: ticket.onGround },
+  eyebrow: { fontFamily: fonts.latinText, fontSize: 13.5, lineHeight: 19, color: ticket.onGround2 },
+  title: { fontFamily: fonts.display, fontSize: 34, lineHeight: 38, color: ticket.onGround },
   locateNote: { fontFamily: fonts.latinText, fontSize: 13.5, lineHeight: 19, color: ticket.muted },
 
   stats: {
@@ -1079,35 +1123,51 @@ const styles = StyleSheet.create({
     borderTopWidth: border.hairline,
     borderBottomWidth: border.hairline,
     borderColor: ticket.rule,
-    gap: space.s4,
   },
-  stat: { flexDirection: 'row', alignItems: 'baseline', gap: space.s1 + 2 },
+  stat: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: space.s1 + 2,
+    paddingHorizontal: space.s1,
+  },
+  statDivided: { borderStartWidth: border.hairline, borderStartColor: ticket.rule },
   statFigure: {
     fontFamily: fonts.display,
     fontSize: 26,
     lineHeight: 28,
     fontVariant: ['tabular-nums', 'lining-nums'],
   },
-  statLabel: { fontFamily: fonts.latinText, fontSize: 13.5, lineHeight: 19, color: ticket.onGround2 },
+  statLabel: { fontFamily: fonts.latinText, fontSize: 13, lineHeight: 18, color: ticket.onGround2 },
 
-  searchRow: { alignSelf: 'stretch', marginHorizontal: -space.s3 },
+  searchRow: { alignSelf: 'stretch' },
 
   catBar: { alignSelf: 'stretch', marginHorizontal: -space.s3 },
-  catScroll: { paddingHorizontal: space.s3, gap: space.s2, paddingVertical: space.s1 },
+  catScroll: { paddingHorizontal: space.s3, gap: space.s2, paddingVertical: 2 },
 
   controlsRow: { alignSelf: 'stretch', gap: space.s2 },
-  sourceGroup: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s2 },
-  miniChip: {
-    minHeight: 38,
-    paddingHorizontal: space.s3 - 4,
-    justifyContent: 'center',
+  sourceGroup: {
+    flexDirection: 'row',
+    alignSelf: 'stretch',
     borderWidth: border.hairline,
-    borderColor: ticket.muted,
-    borderRadius: radius.sharp,
+    borderColor: ticket.rule,
+    backgroundColor: ticket.ground2,
   },
-  miniChipActive: { backgroundColor: colors.surfaceAccent, borderColor: colors.surfaceAccent },
-  miniChipText: { fontFamily: fonts.latinText, fontSize: 13.5, color: ticket.onGround },
-  miniChipTextActive: { color: ticket.ink, fontFamily: fonts.textMedium },
+  sourceTab: {
+    flex: 1,
+    minHeight: 38,
+    paddingHorizontal: space.s1 + 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sourceTabDivided: {
+    borderStartWidth: border.hairline,
+    borderStartColor: ticket.rule,
+  },
+  sourceTabActive: { backgroundColor: ticket.onGround },
+  sourceTabText: { fontFamily: fonts.latinText, fontSize: 13, color: ticket.onGround2 },
+  sourceTabTextActive: { color: ticket.ground, fontFamily: fonts.textMedium },
 
   utilityRow: {
     flexDirection: 'row',
@@ -1162,7 +1222,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.s1,
     backgroundColor: ticket.ground3,
     borderWidth: border.hairline,
-    borderColor: ticket.muted,
+    borderColor: ticket.rule,
   },
   activePillText: { fontFamily: fonts.latinText, fontSize: 12.5, color: ticket.onGround },
   clearLink: {
@@ -1181,24 +1241,28 @@ const styles = StyleSheet.create({
   drawerBlock: { alignSelf: 'stretch', gap: space.s2, alignItems: 'flex-start' },
   drawerHead: { fontFamily: fonts.display, fontSize: 20, lineHeight: 24, color: ticket.onGround },
   drawerHint: { ...type.caption },
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s2 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s1 + 2 },
   chip: {
-    minHeight: 38,
+    minHeight: 36,
     paddingHorizontal: space.s3 - 4,
     justifyContent: 'center',
     borderWidth: border.hairline,
-    borderColor: ticket.muted,
+    borderColor: ticket.rule,
     backgroundColor: ticket.ground,
     borderRadius: radius.sharp,
   },
+  chipCompact: {
+    paddingHorizontal: space.s2 + 2,
+  },
+  chipPressed: { backgroundColor: ticket.ground3 },
   progChip: {
-    minHeight: 38,
+    minHeight: 36,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.s2,
     paddingHorizontal: space.s2 + 2,
     borderWidth: border.hairline,
-    borderColor: ticket.muted,
+    borderColor: ticket.rule,
     backgroundColor: ticket.ground,
     borderRadius: radius.sharp,
   },
@@ -1208,6 +1272,7 @@ const styles = StyleSheet.create({
   },
   chipText: { fontFamily: fonts.latinText, fontSize: 13.5, color: ticket.onGround },
   chipTextActive: { color: ticket.ink, fontFamily: fonts.textMedium },
+  chipTextLtr: { writingDirection: 'ltr', fontVariant: ['tabular-nums', 'lining-nums'] },
 
   spendInputRow: {
     flexDirection: 'row',
@@ -1220,11 +1285,16 @@ const styles = StyleSheet.create({
     ...type.body,
     backgroundColor: ticket.ground,
     borderWidth: border.hairline,
-    borderColor: ticket.muted,
+    borderColor: ticket.rule,
     paddingHorizontal: space.s3 - 4,
     paddingVertical: space.s2,
     textAlign: 'right',
+    writingDirection: 'rtl',
     minHeight: 44,
+  },
+  spendInputFocused: {
+    borderColor: ticket.ink,
+    borderWidth: border.rule,
   },
   spendClear: { paddingHorizontal: space.s2, paddingVertical: space.s2 },
 
@@ -1242,7 +1312,7 @@ const styles = StyleSheet.create({
     lineHeight: 27,
     color: ticket.onGround,
     paddingHorizontal: space.s3,
-    paddingTop: space.s4,
+    paddingTop: space.s3 + 4,
     paddingBottom: space.s2 + 2,
     alignSelf: 'flex-start',
   },
@@ -1262,7 +1332,7 @@ const styles = StyleSheet.create({
   storeRowOpen: { backgroundColor: ticket.ground2 },
   storeRowPressed: { backgroundColor: ticket.ground3 },
   storeInfo: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 2 },
-  storeName: { fontFamily: fonts.textMedium, fontSize: 18, lineHeight: 23, color: ticket.onGround },
+  storeName: { fontFamily: fonts.textBold, fontSize: 17, lineHeight: 22, color: ticket.onGround },
   storeMeta: { fontFamily: fonts.latinText, fontSize: 13, lineHeight: 18, color: ticket.onGround2 },
   storeRight: { flexDirection: 'row', alignItems: 'center', gap: space.s2, flexShrink: 0 },
   storeBadge: {
@@ -1270,6 +1340,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.s1,
     minWidth: 56,
     alignItems: 'center',
+    borderBottomWidth: 3,
   },
   storeBadgeFigure: {
     fontFamily: fonts.display,
@@ -1286,13 +1357,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: 52,
     paddingHorizontal: space.s3,
-    marginTop: space.s4,
+    marginTop: space.s3,
     borderTopWidth: border.hairline,
     borderBottomWidth: border.hairline,
     borderColor: ticket.rule,
+    backgroundColor: ticket.ground2,
   },
-  foldTitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 25, color: ticket.onGround2 },
-  foldAction: { fontFamily: fonts.latinText, fontSize: 14, color: ticket.muted },
+  foldTitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 25, color: ticket.onGround },
+  foldAction: { fontFamily: fonts.textMedium, fontSize: 14, color: ticket.onGround2, textDecorationLine: 'underline' },
 
   empty: {
     paddingHorizontal: space.s3,
