@@ -14,7 +14,7 @@ import { Seam } from './Kit';
 import { Text } from './ui';
 import { merchantLine, programNames } from '../services/catalog';
 import { usePunches } from '../state/punches';
-import { deepOf, fonts, space, ticket } from '../theme';
+import { border, deepOf, fonts, space, ticket } from '../theme';
 
 export type TicketSize = 'big' | 'mid' | 'slim';
 
@@ -119,14 +119,24 @@ export const Ticket = memo(function Ticket({ evaluation: given, size, stock, onP
     : `בכרטיס ${club} · ${formatLastVerified(benefit)}`;
   const place = merchantLine(benefit.merchant_id);
 
-  // The head ticket leads, but it must not fill the screen: at 150 a phone showed
-  // one offer and nothing under it.
-  const base = size === 'big' ? Math.min(width * 0.25, 92) : size === 'mid' ? 56 : 30;
+  // The head ticket leads as the screen's one bright full-bleed stock; mid
+  // tickets sit on quiet paper with their club's stock color concentrated in
+  // the figure stamp, so the roll breathes instead of shouting edge to edge.
+  const isHero = size === 'big';
+  const base = isHero ? Math.min(width * 0.25, 92) : size === 'mid' ? 44 : 28;
   // Display figures run to "עד 3.5%": shrink what is long, since the web build has
   // no `adjustsFontSizeToFit` to fall back on.
   const figureSize = Math.round(base * Math.min(1, 3.5 / [...figure].length));
   const figureNode = (
-    <View style={styles.figureCol}>
+    <View
+      style={[
+        styles.figureCol,
+        size === 'mid' && [
+          styles.figureStamp,
+          { backgroundColor: stock, borderBottomColor: deepOf(stock) },
+        ],
+      ]}
+    >
       <Text
         style={[
           styles.figure,
@@ -138,17 +148,23 @@ export const Ticket = memo(function Ticket({ evaluation: given, size, stock, onP
       >
         {figure}
       </Text>
-      {size !== 'slim' && <Text style={styles.unit}>{unit}</Text>}
+      {size !== 'slim' && (
+        <Text style={[styles.unit, size === 'mid' && styles.unitOnStamp]}>{unit}</Text>
+      )}
     </View>
   );
 
   const label = `${figure} ${unit} ב${name}, ${face.stamp ? `${face.stamp}, ` : ''}${face.verdict}, ${isPublic ? 'מבצע פתוח לכולם' : `בכרטיס ${club}`}`;
-  const background = { backgroundColor: face.state === 'blocked' ? ticket.dead : stock };
-  // The overprint under a live ticket; a blocked one stays flat.
+  const cardFill =
+    face.state === 'blocked' ? ticket.dead : isHero ? stock : ticket.ground2;
+  const background = { backgroundColor: cardFill };
+  // Overprint band under the bright hero ticket; quiet 1px hairline under paper roll tickets.
   const depth =
     face.state === 'blocked'
-      ? null
-      : { borderBottomColor: deepOf(stock), ...(size === 'big' ? { borderBottomWidth: 7 } : null) };
+      ? styles.blockedEdge
+      : isHero
+        ? { borderBottomWidth: 6, borderBottomColor: deepOf(stock) }
+        : styles.midEdge;
 
   if (size === 'slim') {
     return (
@@ -190,7 +206,7 @@ export const Ticket = memo(function Ticket({ evaluation: given, size, stock, onP
           <Mark
             state={hole.state}
             size={holeSize}
-            deep={deepOf(stock)}
+            deep={isHero ? deepOf(stock) : ticket.rule}
             label={hole.label}
             onPunch={punchable(hole) ? () => punch(keyOf(hole.code)) : null}
           />
@@ -256,11 +272,13 @@ export const Ticket = memo(function Ticket({ evaluation: given, size, stock, onP
 });
 
 const styles = StyleSheet.create({
-  ticketWrap: { borderBottomWidth: 5 },
+  ticketWrap: {},
+  midEdge: { borderBottomWidth: border.hairline, borderBottomColor: ticket.rule },
+  blockedEdge: { borderBottomWidth: border.hairline, borderBottomColor: ticket.ground },
   ticketBody: {
     paddingHorizontal: space.s3,
     paddingTop: space.s3,
-    paddingBottom: space.s2 + 4,
+    paddingBottom: space.s12,
   },
   pressed: { opacity: 0.88 },
   /* The hole drops onto its wall on press. */
@@ -268,27 +286,35 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   /* flex-start so a Latin or number-only line aligns with a Hebrew one: see ui.tsx. */
   identity: { alignItems: 'flex-start', gap: 2 },
-  midRow: { flexDirection: 'row', alignItems: 'flex-start', columnGap: space.s2 + 4 },
+  midRow: { flexDirection: 'row', alignItems: 'flex-start', columnGap: space.s12 },
   bigRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    columnGap: space.s2 + 4,
+    columnGap: space.s12,
     marginTop: space.s2,
   },
 
-  nameBig: { fontFamily: fonts.textBold, fontSize: 28, lineHeight: 33, color: ticket.ink },
-  name: { fontFamily: fonts.textBold, fontSize: 22, lineHeight: 27, color: ticket.ink },
+  nameBig: { fontFamily: fonts.textBold, fontSize: 28, lineHeight: 34, color: ticket.ink },
+  name: { fontFamily: fonts.textBold, fontSize: 20, lineHeight: 26, color: ticket.onGround },
   line: { fontFamily: fonts.latinText, fontSize: 13.5, lineHeight: 19, color: ticket.ink2 },
 
   figureCol: { alignItems: 'flex-end', flexShrink: 0 },
+  figureStamp: {
+    minWidth: 84,
+    paddingHorizontal: space.s12,
+    paddingVertical: space.s2,
+    alignItems: 'center',
+    borderBottomWidth: 4,
+  },
   figure: { fontFamily: fonts.display, color: ticket.ink, fontVariant: ['tabular-nums', 'lining-nums'] },
   unit: { fontFamily: fonts.textMedium, fontSize: 13.5, lineHeight: 17, color: ticket.ink2 },
+  unitOnStamp: { fontSize: 12.5, lineHeight: 16, color: ticket.ink },
 
   verdict: {
     fontFamily: fonts.display,
     fontSize: 17,
     lineHeight: 22,
-    color: ticket.ink,
+    color: ticket.onGround,
     marginTop: space.s2,
   },
   verdictBig: {
@@ -305,8 +331,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     columnGap: space.s1,
     paddingHorizontal: space.s3,
-    paddingTop: space.s3 - 2,
-    paddingBottom: space.s2 + 4,
+    paddingTop: space.s12,
+    paddingBottom: space.s12,
   },
   /* Half off the ticket's edge, in the ground colour: a bite out of the stock. */
   notch: {
@@ -345,9 +371,9 @@ const styles = StyleSheet.create({
   slim: {
     flexDirection: 'row',
     alignItems: 'center',
-    columnGap: space.s2 + 4,
+    columnGap: space.s12,
     paddingHorizontal: space.s3,
-    paddingVertical: space.s2 + 4,
+    paddingVertical: space.s12,
   },
   slimName: { fontFamily: fonts.text, fontSize: 19, lineHeight: 24, color: ticket.ink },
   slimVerdict: { fontFamily: fonts.latinText, fontSize: 13.5, lineHeight: 18, color: ticket.void },

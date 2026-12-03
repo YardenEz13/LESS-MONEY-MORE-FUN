@@ -24,6 +24,19 @@ export function enforceRtl(): void {
   if (Platform.OS === 'web' && typeof document !== 'undefined') {
     document.documentElement.dir = 'rtl';
     document.documentElement.lang = 'he';
+    // Inject minimal flat-system web rules: overflow-x clip, instant keyboard
+    // focus rings (Hallmark Floor 26a), selection tint, and reduced-motion guard.
+    if (!document.getElementById('sbr-web-base')) {
+      const style = document.createElement('style');
+      style.id = 'sbr-web-base';
+      style.textContent = [
+        'html, body { overflow-x: clip; background-color: #F6F1E7; }',
+        '::selection { background: #76E5AD; color: #14101F; }',
+        '[role="button"]:focus-visible, [role="tab"]:focus-visible, [role="checkbox"]:focus-visible, [role="radio"]:focus-visible, [role="switch"]:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid #14101F; outline-offset: 2px; }',
+        '@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }',
+      ].join('\n');
+      document.head.appendChild(style);
+    }
   }
 }
 
@@ -119,6 +132,13 @@ export const colors = {
   borderHairlineSoft: ticket.ground3,
   /** Separators drawn on the bone plate. */
   borderOnPlate: '#B5AB92',
+  /** Hairline drawn over a saturated club stock surface. */
+  borderOnStock: 'rgba(20, 16, 31, 0.24)',
+
+  /** Soft tinted paper wells for semantic status badges and error panels. */
+  surfaceMetTint: '#E3F6EC',
+  surfaceActionTint: '#FBF0CC',
+  surfaceBlockedTint: '#F2E0E0',
 
   /** Expiry and the clock. A fill under ink, never text. */
   accentUrgent: stock.coral,
@@ -293,8 +313,8 @@ export const type = {
   },
 } satisfies Record<string, TextStyle>;
 
-/** 8-base grid. 4 is the only half-step. */
-export const space = { s1: 4, s2: 8, s3: 16, s4: 24, s5: 32, s6: 48, s7: 64 } as const;
+/** 4px spacing scale (4, 8, 12, 16, 20, 24, 32, 48, 64). */
+export const space = { s1: 4, s2: 8, s12: 12, s3: 16, s20: 20, s4: 24, s5: 32, s6: 48, s7: 64 } as const;
 
 /**
  * One breakpoint, and it divides phones from phones — not phones from tablets.

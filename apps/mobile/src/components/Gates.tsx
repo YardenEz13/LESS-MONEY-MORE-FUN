@@ -26,10 +26,10 @@ function toneFor(gate: Gate): GateTone {
  * tone names the darkest member of its family that still reads as that family.
  */
 const VERDICT_CHIP: Record<GateTone, { bg: string; border: string; fg: string }> = {
-  met: { bg: '#E3F6EC', border: ticket.good, fg: ticket.good },
-  action: { bg: '#FBF0CC', border: ticket.gold, fg: ticket.gold },
+  met: { bg: colors.surfaceMetTint, border: ticket.good, fg: ticket.good },
+  action: { bg: colors.surfaceActionTint, border: ticket.gold, fg: ticket.gold },
   note: { bg: ticket.ground2, border: ticket.rule, fg: ticket.onGround2 },
-  blocked: { bg: '#F2E0E0', border: colors.cardRedText, fg: colors.cardRedText },
+  blocked: { bg: colors.surfaceBlockedTint, border: colors.cardRedText, fg: colors.cardRedText },
 };
 
 /**
@@ -106,8 +106,8 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: space.s3 - 4,
-    paddingVertical: space.s3 - 2,
+    gap: space.s12,
+    paddingVertical: space.s12,
     paddingHorizontal: space.s3,
     borderBottomWidth: 1,
     borderBottomColor: ticket.rule,

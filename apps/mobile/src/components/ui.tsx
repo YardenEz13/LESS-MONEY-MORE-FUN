@@ -532,7 +532,7 @@ const styles = StyleSheet.create({
   },
   ghostPressed: { backgroundColor: ticket.ground3 },
   ghostDanger: { borderColor: colors.cardRedText },
-  ghostDangerPressed: { backgroundColor: '#F2E0E0' },
+  ghostDangerPressed: { backgroundColor: colors.surfaceBlockedTint },
   ghostLabel: { fontFamily: fonts.textMedium, fontSize: 14.5, lineHeight: 20, color: ticket.onGround },
   ghostLabelDanger: { color: colors.cardRedText },
   toggleTrack: {
@@ -578,17 +578,17 @@ const styles = StyleSheet.create({
   listRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.s3 - 2,
+    gap: space.s12,
     minHeight: 48,
     paddingHorizontal: space.s3,
-    paddingVertical: space.s2 + 2,
+    paddingVertical: space.s12,
     borderBottomWidth: 1,
     borderBottomColor: ticket.rule,
   },
   listRowOn: { backgroundColor: ticket.ground2 },
   searchWrap: { paddingHorizontal: space.s3, paddingBottom: space.s2, gap: space.s1 },
   searchWrapCompact: { paddingHorizontal: 0, paddingBottom: 0 },
-  /* Flat fill, 90 degrees, crisp hairline transitioning to 2px ink rule on focus. */
+  /* Flat fill, 90 degrees, constant 1px hairline — border width never shifts on focus. */
   search: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -596,13 +596,12 @@ const styles = StyleSheet.create({
     borderWidth: border.hairline,
     borderColor: ticket.rule,
     borderRadius: radius.sharp,
-    paddingStart: space.s3,
+    paddingStart: space.s12,
     paddingEnd: space.s2,
-    minHeight: 44,
+    minHeight: 40,
   },
   searchFocused: {
     borderColor: ticket.ink,
-    borderWidth: border.rule,
     backgroundColor: ticket.ground,
   },
   searchInput: {
