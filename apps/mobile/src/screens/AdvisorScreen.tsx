@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -10,6 +10,7 @@ import type { Evaluation, UserProfile } from '@sbr/core';
 import { Ticket, stockFor } from '../components/Ticket';
 import { GhostButton, Panel, PrimaryButton, ScreenHeader, Section, Text } from '../components/ui';
 import { askAdvisor, isAdvisorConfigured, type AdvisorAnswer } from '../services/advisor';
+import { ownedProgramIds } from '../services/catalog';
 import { border, colors, deepOf, space, ticket, type, webInputReset } from '../theme';
 
 const EXAMPLES = [
@@ -39,6 +40,7 @@ export function AdvisorScreen({ profile, onSelect, onBack }: Props) {
   const [result, setResult] = useState<AdvisorAnswer | null>(null);
 
   const configured = isAdvisorConfigured();
+  const owned = useMemo(() => ownedProgramIds(profile.program_ids), [profile.program_ids]);
 
   const ask = async (text: string) => {
     const trimmed = text.trim();
@@ -140,7 +142,7 @@ export function AdvisorScreen({ profile, onSelect, onBack }: Props) {
                 <Ticket
                   evaluation={result.best}
                   size="big"
-                  stock={stockFor(result.best.benefit.program_id, profile.program_ids)}
+                  stock={stockFor(result.best.benefit.program_id, owned)}
                   onPress={onSelect}
                 />
               </Section>
@@ -151,7 +153,7 @@ export function AdvisorScreen({ profile, onSelect, onBack }: Props) {
                 <Ticket
                   evaluation={result.runnerUp}
                   size="mid"
-                  stock={stockFor(result.runnerUp.benefit.program_id, profile.program_ids)}
+                  stock={stockFor(result.runnerUp.benefit.program_id, owned)}
                   onPress={onSelect}
                 />
               </Section>
