@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     borderWidth: border.hairline,
     borderColor: ticket.rule,
     paddingHorizontal: space.s3,
-    paddingVertical: space.s3 - 4,
+    paddingVertical: space.s12,
     minHeight: 76,
     textAlignVertical: 'top',
     writingDirection: 'rtl',
@@ -188,7 +188,6 @@ const styles = StyleSheet.create({
   inputFocused: {
     backgroundColor: ticket.ground,
     borderColor: ticket.ink,
-    borderWidth: border.rule,
   },
   inputDisabled: {
     backgroundColor: ticket.ground2,
@@ -207,7 +206,7 @@ const styles = StyleSheet.create({
   },
   examples: { paddingHorizontal: space.s3, gap: space.s2, alignItems: 'flex-start' },
   pending: { paddingVertical: space.s4, alignItems: 'center', gap: space.s2 },
-  errorPanel: { backgroundColor: '#F2E0E0' },
+  errorPanel: { backgroundColor: colors.surfaceBlockedTint },
   errorText: { color: colors.cardRedText },
   /* The answer is the one bone ticket on the screen: ink on a stock, like a benefit. */
   answer: {

@@ -70,7 +70,7 @@ export function OnboardingScreen({ profile, onChange, onDone }: Props) {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader eyebrow="הגדרה חד-פעמית" title="מה יש לך בארנק?">
+      <ScreenHeader title="מה יש לך בארנק?">
         <View style={[styles.countPill, selected > 0 && styles.countPillActive]}>
           <Text style={[styles.countFigure, selected > 0 && styles.countFigureActive]}>
             {selected}

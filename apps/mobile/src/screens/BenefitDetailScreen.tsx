@@ -8,10 +8,10 @@ import {
   type Evaluation,
 } from '@sbr/core';
 import { GateList, gateSummary } from '../components/Gates';
-import { Seam } from '../components/Kit';
+import { Crest, Seam } from '../components/Kit';
 import { GhostButton, ListRow, Panel, PrimaryButton, ScreenHeader, Section, Text } from '../components/ui';
 import { programNames, programsById } from '../services/catalog';
-import { border, fonts, space, ticket, type } from '../theme';
+import { border, colors, fonts, space, ticket, type } from '../theme';
 
 interface Props {
   evaluation: Evaluation;
@@ -55,21 +55,22 @@ export function BenefitDetailScreen({
   const listing = extractHostname(benefit.source_url) ?? benefit.source_url;
   const club = programsById.get(benefit.program_id);
   const clubLabel = programNames[benefit.program_id] ?? benefit.program_id;
+  const verifiedLabel = formatLastVerified(benefit);
 
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <ScreenHeader
-          title={benefit.merchant_name}
-          eyebrow={clubLabel}
-          crestProgramId={benefit.program_id}
-          onBack={onBack}
-        />
+        {/* Title first with club byline underneath — avoids an inert eyebrow above
+            the head and eliminates echoing the club name a second time in the strip. */}
+        <ScreenHeader title={benefit.merchant_name} onBack={onBack}>
+          <View style={styles.clubByline}>
+            <Crest programId={benefit.program_id} size={20} />
+            <Text style={styles.clubBylineText}>{clubLabel}</Text>
+          </View>
+        </ScreenHeader>
 
-        {/* The ticket, full width in the stock it had on the roll: deliberately
-            the loudest thing on the screen, because this is what you hold up
-            at the counter. It states the benefit and the one thing still
-            standing in the way, and ends on the tear line. */}
+        {/* The one bright element on the screen: full-bleed club stock with the
+            discount figure, ready/action line, and perforated tear seam. */}
         <View>
           <View style={[styles.till, { backgroundColor: stock }]}>
             <View style={styles.figureBlock}>
@@ -94,7 +95,7 @@ export function BenefitDetailScreen({
             <View style={styles.tillRule} />
             <Text style={styles.tillNote}>
               {actionsRequired.length === 0
-                ? 'אין מה להכין מראש — אפשר ללכת לקופה.'
+                ? 'אין מה להכין מראש — אפשר ללכת לקופה'
                 : actionsRequired.length === 1
                   ? actionsRequired[0]!.detail
                   : `להכין מראש: ${actionsRequired.map((g) => g.label).join(' · ')}`}
@@ -105,22 +106,16 @@ export function BenefitDetailScreen({
           </View>
         </View>
 
-        {/* Three facts in one strip, divided by rules: how many terms, how many are
-            left to you, and which club it comes from. */}
+        {/* Quiet monochrome facts strip: conditions count, steps on you, verification age. */}
         <View style={styles.strip}>
-          <StripCell figure={String(gates.length)} label="תנאים" color={ticket.good} />
+          <StripCell figure={String(gates.length)} label="תנאים" />
           <View style={styles.cellDivider} />
-          <StripCell
-            figure={String(actionsRequired.length)}
-            label="צעדים עליך"
-            color={actionsRequired.length > 0 ? ticket.gold : ticket.good}
-          />
+          <StripCell figure={String(actionsRequired.length)} label="צעדים עליך" />
           <View style={styles.cellDivider} />
-          <StripCell figure={clubLabel} label="מועדון" color={ticket.ink} textValue />
+          <StripCell figure={verifiedLabel} label="אימות" textValue />
         </View>
 
         <Section eyebrow={gateSummary(gates)}>
-          <Text style={styles.dateLine}>{formatLastVerified(benefit)}</Text>
           <GateList gates={gates} />
         </Section>
 
@@ -189,18 +184,16 @@ export function BenefitDetailScreen({
 function StripCell({
   figure,
   label,
-  color,
   textValue,
 }: {
   figure: string;
   label: string;
-  color: string;
   textValue?: boolean;
 }) {
   return (
     <View style={styles.cell}>
       <Text
-        style={[textValue ? styles.cellText : styles.cellFigure, { color }]}
+        style={textValue ? styles.cellText : styles.cellFigure}
         numberOfLines={textValue ? 2 : 1}
       >
         {figure}
@@ -222,10 +215,12 @@ function TrustRow({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: ticket.ground },
   content: { paddingBottom: space.s5, gap: space.s3 },
+  clubByline: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
+  clubBylineText: { fontFamily: fonts.textMedium, fontSize: 14, lineHeight: 20, color: ticket.onGround2 },
   till: {
     paddingHorizontal: space.s3,
     paddingTop: space.s3,
-    paddingBottom: space.s3 + 4,
+    paddingBottom: space.s20,
     gap: space.s2,
     alignItems: 'flex-start',
   },
@@ -236,10 +231,9 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums', 'lining-nums'],
   },
   unitRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.s2 },
-  dateLine: { ...type.caption, paddingHorizontal: space.s3, marginTop: -space.s1 },
   tillUnit: { fontFamily: fonts.textBold, fontSize: 18, lineHeight: 24, color: ticket.ink },
   tillSaving: { fontFamily: fonts.textMedium, fontSize: 15, lineHeight: 20, color: ticket.ink2 },
-  tillRule: { height: 1, alignSelf: 'stretch', backgroundColor: 'rgba(20, 16, 31, 0.28)', marginVertical: space.s1 },
+  tillRule: { height: 1, alignSelf: 'stretch', backgroundColor: colors.borderOnStock, marginVertical: space.s1 },
   tillNote: { ...type.bodyStrong, color: ticket.ink },
   trustList: {
     borderTopWidth: border.hairline,
@@ -277,30 +271,32 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: space.s2 + 4,
+    paddingVertical: space.s12,
     paddingHorizontal: space.s2,
     gap: 2,
   },
   cellDivider: { width: border.hairline, backgroundColor: ticket.rule, alignSelf: 'stretch' },
   cellFigure: {
     fontFamily: fonts.display,
-    fontSize: 30,
-    lineHeight: 34,
+    fontSize: 28,
+    lineHeight: 32,
+    color: ticket.onGround,
     fontVariant: ['tabular-nums', 'lining-nums'],
   },
   cellText: {
     fontFamily: fonts.textBold,
-    fontSize: 14.5,
+    fontSize: 13.5,
     lineHeight: 18,
+    color: ticket.onGround,
     textAlign: 'center',
   },
-  cellLabel: { fontFamily: fonts.latinText, fontSize: 12.5, lineHeight: 16, color: ticket.onGround2 },
+  cellLabel: { fontFamily: fonts.latinText, fontSize: 12.5, lineHeight: 16, color: ticket.muted },
   footer: {
     flexDirection: 'row',
     alignItems: 'stretch',
     columnGap: space.s2,
     paddingHorizontal: space.s3,
-    paddingVertical: space.s2 + 2,
+    paddingVertical: space.s12,
     borderTopWidth: border.hairline,
     borderTopColor: ticket.rule,
     backgroundColor: ticket.ground,
