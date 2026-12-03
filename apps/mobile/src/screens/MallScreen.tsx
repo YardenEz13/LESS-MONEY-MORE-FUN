@@ -313,7 +313,7 @@ export function MallScreen({
 
     if (filter.viewMode === 'stores') {
       if (storeGroups.length > 0) {
-        out.push({ kind: 'head', key: 'head-stores', title: `חנויות בקניון (${storeGroups.length})` });
+        out.push({ kind: 'head', key: 'head-stores', title: `חנויות בקניון · ${storeGroups.length}` });
         for (const group of storeGroups) {
           const expanded = !!expandedStores[group.key];
           out.push({ kind: 'store', key: `store:${group.key}`, group, expanded });
@@ -529,7 +529,7 @@ export function MallScreen({
               onPress={() => setFoldOpen((open) => !open)}
               style={styles.fold}
             >
-              <Text style={styles.foldTitle}>לא עכשיו ({item.count})</Text>
+              <Text style={styles.foldTitle}>לא עכשיו · {item.count}</Text>
               <Text style={styles.foldAction}>{foldOpen ? 'סגירה' : 'פתיחה'}</Text>
             </Pressable>
           );
@@ -651,8 +651,10 @@ export function MallScreen({
         <>
           <View style={styles.stats}>
             <Stat figure={readyCount} label="מוכנות" color={ticket.good} />
-            <Stat figure={shownLive.length - readyCount} label="דורשות צעד" color={ticket.gold} divided />
-            <Stat figure={storeGroups.length} label="חנויות" color={ticket.blue} divided />
+            <View style={styles.vDivider} />
+            <Stat figure={shownLive.length - readyCount} label="דורשות צעד" color={ticket.gold} />
+            <View style={styles.vDivider} />
+            <Stat figure={storeGroups.length} label="חנויות" color={ticket.blue} />
           </View>
 
           <View style={styles.searchRow}>
@@ -703,25 +705,23 @@ export function MallScreen({
               {sourceOptions.map((opt, idx) => {
                 const active = filter.source === opt.value;
                 return (
-                  <Pressable
-                    key={opt.value}
-                    accessibilityRole="tab"
-                    accessibilityLabel={`${opt.label}, ${opt.count}`}
-                    aria-selected={active}
-                    onPress={() => setFilter((p) => ({ ...p, source: opt.value }))}
-                    style={[
-                      styles.sourceTab,
-                      idx > 0 && styles.sourceTabDivided,
-                      active && styles.sourceTabActive,
-                    ]}
-                  >
-                    <Text
-                      style={[styles.sourceTabText, active && styles.sourceTabTextActive]}
-                      numberOfLines={1}
+                  <React.Fragment key={opt.value}>
+                    {idx > 0 && <View style={styles.vDivider} />}
+                    <Pressable
+                      accessibilityRole="tab"
+                      accessibilityLabel={`${opt.label}, ${opt.count}`}
+                      aria-selected={active}
+                      onPress={() => setFilter((p) => ({ ...p, source: opt.value }))}
+                      style={[styles.sourceTab, active && styles.sourceTabActive]}
                     >
-                      {opt.label} ({opt.count})
-                    </Text>
-                  </Pressable>
+                      <Text
+                        style={[styles.sourceTabText, active && styles.sourceTabTextActive]}
+                        numberOfLines={1}
+                      >
+                        {opt.label} · {opt.count}
+                      </Text>
+                    </Pressable>
+                  </React.Fragment>
                 );
               })}
             </View>
@@ -745,7 +745,7 @@ export function MallScreen({
                     (drawerOpen || drawerBadge > 0) && styles.drawerBtnLabelActive,
                   ]}
                 >
-                  {drawerBadge > 0 ? `סינון ומיון (${drawerBadge})` : 'סינון ומיון'}
+                  {drawerBadge > 0 ? `סינון ומיון · ${drawerBadge}` : 'סינון ומיון'}
                 </Text>
               </Pressable>
 
@@ -1063,17 +1063,17 @@ function Stat({
   figure,
   label,
   color,
-  divided,
 }: {
   figure: number;
   label: string;
   color: string;
-  divided?: boolean;
 }) {
   return (
-    <View style={[styles.stat, divided && styles.statDivided]}>
+    <View style={styles.stat}>
       <Text style={[styles.statFigure, { color }]}>{figure}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={styles.statLabel} numberOfLines={1}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -1132,7 +1132,7 @@ const styles = StyleSheet.create({
     gap: space.s1 + 2,
     paddingHorizontal: space.s1,
   },
-  statDivided: { borderStartWidth: border.hairline, borderStartColor: ticket.rule },
+  vDivider: { width: border.hairline, backgroundColor: ticket.rule, alignSelf: 'stretch' },
   statFigure: {
     fontFamily: fonts.display,
     fontSize: 26,
@@ -1160,10 +1160,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.s1 + 2,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  sourceTabDivided: {
-    borderStartWidth: border.hairline,
-    borderStartColor: ticket.rule,
   },
   sourceTabActive: { backgroundColor: ticket.onGround },
   sourceTabText: { fontFamily: fonts.latinText, fontSize: 13, color: ticket.onGround2 },

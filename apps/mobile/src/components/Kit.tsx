@@ -61,7 +61,7 @@ function initial(name: string): string {
  * one per row. Half of it sits over the row above, and the dots are the ground
  * colour, so they read as holes punched through both.
  */
-export function Seam() {
+export function Seam({ color = ticket.ground }: { color?: string }) {
   return (
     // Decoration: a screen reader would otherwise read out eighty dots.
     <View
@@ -70,7 +70,12 @@ export function Seam() {
       importantForAccessibility="no-hide-descendants"
       aria-hidden
     >
-      <RNText style={styles.seamDots} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>
+      <RNText
+        style={[styles.seamDots, color !== ticket.ground && { color }]}
+        numberOfLines={1}
+        ellipsizeMode="clip"
+        allowFontScaling={false}
+      >
         {'●'.repeat(80)}
       </RNText>
     </View>

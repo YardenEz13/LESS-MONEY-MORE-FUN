@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { matchesQuery, type Program, type UserProfile } from '@sbr/core';
 import { Crest } from '../components/Kit';
 import { PrimaryButton, ScreenHeader, SearchField, Section, Text } from '../components/ui';
@@ -217,9 +217,17 @@ const styles = StyleSheet.create({
   },
   programRowSelected: {
     backgroundColor: ticket.ground2,
-    borderStartWidth: border.marker,
-    borderStartColor: colors.surfacePrimary,
-    paddingStart: space.s3 - border.marker,
+    ...(Platform.OS === 'web'
+      ? {
+          borderRightWidth: border.marker,
+          borderRightColor: colors.surfacePrimary,
+          paddingRight: space.s3 - border.marker,
+        }
+      : {
+          borderStartWidth: border.marker,
+          borderStartColor: colors.surfacePrimary,
+          paddingStart: space.s3 - border.marker,
+        }),
   },
   programRowPressed: { backgroundColor: ticket.ground3 },
   /* flex-start so Latin club names ("Max") align with Hebrew ones — see ui.tsx. */

@@ -109,13 +109,14 @@ export function BenefitDetailScreen({
             left to you, and which club it comes from. */}
         <View style={styles.strip}>
           <StripCell figure={String(gates.length)} label="תנאים" color={ticket.good} />
+          <View style={styles.cellDivider} />
           <StripCell
             figure={String(actionsRequired.length)}
             label="צעדים עליך"
             color={actionsRequired.length > 0 ? ticket.gold : ticket.good}
-            divided
           />
-          <StripCell figure={clubLabel} label="מועדון" color={ticket.ink} textValue divided />
+          <View style={styles.cellDivider} />
+          <StripCell figure={clubLabel} label="מועדון" color={ticket.ink} textValue />
         </View>
 
         <Section eyebrow={gateSummary(gates)}>
@@ -190,16 +191,14 @@ function StripCell({
   label,
   color,
   textValue,
-  divided,
 }: {
   figure: string;
   label: string;
   color: string;
   textValue?: boolean;
-  divided?: boolean;
 }) {
   return (
-    <View style={[styles.cell, divided && styles.cellDivided]}>
+    <View style={styles.cell}>
       <Text
         style={[textValue ? styles.cellText : styles.cellFigure, { color }]}
         numberOfLines={textValue ? 2 : 1}
@@ -282,7 +281,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.s2,
     gap: 2,
   },
-  cellDivided: { borderStartWidth: border.hairline, borderStartColor: ticket.rule },
+  cellDivider: { width: border.hairline, backgroundColor: ticket.rule, alignSelf: 'stretch' },
   cellFigure: {
     fontFamily: fonts.display,
     fontSize: 30,

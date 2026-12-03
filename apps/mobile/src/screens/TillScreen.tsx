@@ -87,7 +87,7 @@ export function TillScreen({ evaluation, stock, onClose, onRedeemed }: Props) {
         </View>
 
         <View style={[styles.termsCard, { borderBottomColor: deepOf(fill) }]}>
-          <Seam />
+          <Seam color={fill} />
           <Text style={styles.termsLabel}>פירוט ההטבה</Text>
           <Text style={styles.termsText} numberOfLines={4}>
             {benefit.conditions.raw_text_summary}

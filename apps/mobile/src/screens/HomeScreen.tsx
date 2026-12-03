@@ -32,7 +32,7 @@ import {
 import { isAdvisorConfigured } from '../services/advisor';
 import { currentVenue } from '../services/geofencing';
 import { usePunches } from '../state/punches';
-import { border, colors, deepOf, fonts, space, stock, ticket } from '../theme';
+import { border, colors, deepOf, fonts, space, stock, ticket, useCompact } from '../theme';
 
 /**
  * How far "here" reaches when the fix lands outside every mall.
@@ -258,7 +258,7 @@ export function HomeScreen({
               onPress={() => setFoldOpen((open) => !open)}
               style={styles.fold}
             >
-              <Text style={styles.foldTitle}>לא עכשיו ({item.count})</Text>
+              <Text style={styles.foldTitle}>לא עכשיו · {item.count}</Text>
               <Text style={styles.foldAction}>{foldOpen ? 'סגירה' : 'פתיחה'}</Text>
             </Pressable>
           );
@@ -320,8 +320,10 @@ export function HomeScreen({
                 how many wait on a step from you, and how many clubs this is drawn from. */}
             <View style={styles.stats}>
               <Stat figure={readyCount} label="מוכנות" color={ticket.good} />
-              <Stat figure={evaluations.length - readyCount} label="דורשות צעד" color={ticket.gold} divided />
-              <Stat figure={owned.length} label="מועדונים" color={ticket.blue} divided />
+              <View style={styles.statDivider} />
+              <Stat figure={evaluations.length - readyCount} label="דורשות צעד" color={ticket.gold} />
+              <View style={styles.statDivider} />
+              <Stat figure={owned.length} label="מועדונים" color={ticket.blue} />
             </View>
 
             <WhereAmI
@@ -479,17 +481,18 @@ function Stat({
   figure,
   label,
   color,
-  divided,
 }: {
   figure: number;
   label: string;
   color: string;
-  divided?: boolean;
 }) {
+  const compact = useCompact();
   return (
-    <View style={[styles.stat, divided && styles.statDivided]}>
-      <Text style={[styles.statFigure, { color }]}>{figure}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
+    <View style={[styles.stat, compact && styles.statCompact]}>
+      <Text style={[styles.statFigure, compact && styles.statFigureCompact, { color }]}>{figure}</Text>
+      <Text style={styles.statLabel} numberOfLines={1}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -696,13 +699,15 @@ const styles = StyleSheet.create({
     columnGap: space.s1 + 2,
     paddingHorizontal: space.s1,
   },
-  statDivided: { borderStartWidth: border.hairline, borderStartColor: ticket.rule },
+  statCompact: { columnGap: 4, paddingHorizontal: 2 },
+  statDivider: { width: border.hairline, backgroundColor: ticket.rule, alignSelf: 'stretch' },
   statFigure: {
     fontFamily: fonts.display,
     fontSize: 28,
     lineHeight: 30,
     fontVariant: ['tabular-nums', 'lining-nums'],
   },
+  statFigureCompact: { fontSize: 24, lineHeight: 26 },
   statLabel: { fontFamily: fonts.latinText, fontSize: 13, lineHeight: 18, color: ticket.onGround2 },
 
   actions: {

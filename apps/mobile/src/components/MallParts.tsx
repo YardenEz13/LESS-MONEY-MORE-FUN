@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
   displayMerchantName,
   REFERENCE_BASKET_ILS,
@@ -229,9 +229,17 @@ const styles = StyleSheet.create({
   sheetRowLast: { borderBottomWidth: 0 },
   sheetRowActive: {
     backgroundColor: ticket.ground,
-    borderStartWidth: border.marker,
-    borderStartColor: colors.surfaceAccent,
-    paddingStart: space.s3 - border.marker,
+    ...(Platform.OS === 'web'
+      ? {
+          borderRightWidth: border.marker,
+          borderRightColor: colors.surfaceAccent,
+          paddingRight: space.s3 - border.marker,
+        }
+      : {
+          borderStartWidth: border.marker,
+          borderStartColor: colors.surfaceAccent,
+          paddingStart: space.s3 - border.marker,
+        }),
   },
   sheetRowPressed: { backgroundColor: ticket.ground3 },
   sheetRowMeta: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 1 },

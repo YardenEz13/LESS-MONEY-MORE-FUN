@@ -143,7 +143,7 @@ export function SettingsScreen({
             הרצת זרימת ההתראה בלי לנסוע לקניון. עוברת דרך אותו קוד החלטה — שהייה, צינון, שעות שקט.
           </Text>
           <GhostButton
-            label={venuesOpen ? 'הסתר רשימת קניונים' : `בחר קניון לבדיקה (${venues.length})`}
+            label={venuesOpen ? 'הסתר רשימת קניונים' : `בחר קניון לבדיקה · ${venues.length}`}
             onPress={() => setVenuesOpen((open) => !open)}
           />
         </Panel>
