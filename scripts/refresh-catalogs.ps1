@@ -227,6 +227,15 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
+# The update bundles the working folder, not the commit: unfinished edits to
+# anything inside the bundle would reach phones along with the catalog.
+$unfinished = git status --porcelain -- apps/mobile packages/core data
+if ($unfinished) {
+    $unfinished | ForEach-Object { Write-Log $_ }
+    Write-Log "RESULT: PUSHED, NOT SHIPPED - catalog $before -> $after; uncommitted app or data edits; commit them, then run npm run ship:catalog$note"
+    exit 0
+}
+
 # The commit alone reaches nobody: the catalog lives in the bundle on the phone.
 npm.cmd run ship:catalog 2>&1 | ForEach-Object { Write-Log $_ }
 if ($LASTEXITCODE -ne 0) {
