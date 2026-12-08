@@ -31,9 +31,13 @@ const DEFAULT_MODELS = [
   // 20 a day each. Worth holding anyway — they disagree with the lite tier on
   // confidence, and that disagreement is what keeps the publish gate meaning
   // something (see the note above).
-  'gemini-3.7-flash',
+  //
+  // Only ids that are a model of their own: since October Google answers
+  // gemini-3.5-flash with 3.6 Flash and gemini-3.7-flash with 3.8 Flash, so
+  // listing them spent a turn of the rotation on a model already in it.
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
   'gemini-3.6-flash',
-  'gemini-3.5-flash',
   'gemini-3-flash-preview',
 ]
 

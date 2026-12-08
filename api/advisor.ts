@@ -19,8 +19,10 @@
  * `docs/LAUNCH_PLAN.md`, day 9.
  */
 
+// 3.6 Flash, named as such: gemini-3.5-flash has been answered by it since
+// October, and an id that is quietly redirected can be retired the same way.
 const GEMINI_ENDPOINT =
-  'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent';
+  'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent';
 
 /**
  * A ranked catalog slice with 25 offers and their conditions runs to a few tens
