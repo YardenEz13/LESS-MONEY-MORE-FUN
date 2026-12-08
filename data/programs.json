@@ -45,10 +45,10 @@
   },
   {
     "id": "shotrim",
-    "name": "קרן השוטרים",
+    "name": "קרן השוטרים (קרנות)",
     "category": "employer_club",
-    "catalog_url": null,
-    "hint": "קרנות השוטרים"
+    "catalog_url": "https://www.max.co.il/cards/kranot",
+    "hint": "מועדון קרנות השוטרים, הסוהרים והגמלאים + כרטיס נטען"
   },
   {
     "id": "behatsdaa",
@@ -80,10 +80,10 @@
   },
   {
     "id": "max_kranot",
-    "name": "כרטיס אשראי קרנות",
+    "name": "כרטיס אשראי קרנות (Max)",
     "category": "credit_card",
-    "catalog_url": "https://easy.co.il/list/max-Kranot",
-    "hint": "הטבות כרטיס אשראי קרנות — כפי שמופיעות באיזי",
+    "catalog_url": "https://www.max.co.il/cards/kranot",
+    "hint": "כולל הטבות Max + קרן השוטרים + כרטיס ההטבות הנטען של קרנות",
     "parent_id": "max"
   },
   {
@@ -159,18 +159,18 @@
   },
   {
     "id": "calextra_discounts",
-    "name": "כ.א.ל Extra",
+    "name": "כאל Extra (שוברים ותווים)",
     "category": "credit_card",
-    "catalog_url": "https://easy.co.il/list/Calextra-Discounts",
-    "hint": "הטבות כ.א.ל Extra — כפי שמופיעות באיזי",
+    "catalog_url": "https://www.cal-online.co.il/",
+    "hint": "שוברי Dream Card, H&M, שילב, ורדינון/נעמן לכל מחזיקי כאל",
     "parent_id": "cal"
   },
   {
     "id": "max_tmura",
-    "name": "max תמורה",
+    "name": "כרטיס אשראי תמורה - ארגון המורים",
     "category": "credit_card",
-    "catalog_url": "https://easy.co.il/list/max-Tmura",
-    "hint": "הטבות max תמורה — כפי שמופיעות באיזי",
+    "catalog_url": "https://www.max.co.il/cards/tmura",
+    "hint": "כולל הטבות Max + כרטיס נטען ״תמורה פלוס״ (20%–30%) + ארגון המורים",
     "parent_id": "max"
   },
   {
@@ -220,10 +220,10 @@
   },
   {
     "id": "amit_kranot_benefits_card",
-    "name": "קרנות הטבות",
+    "name": "כרטיס הטבות נטען קרנות",
     "category": "credit_card",
-    "catalog_url": "https://easy.co.il/list/Amit-Kranot-Benefits-Card",
-    "hint": "הטבות קרנות הטבות — כפי שמופיעות באיזי"
+    "catalog_url": "https://www.max.co.il/cards/kranot",
+    "hint": "14%–30% החזר בכרטיס הנטען (טעינה באפליקציית Max)"
   },
   {
     "id": "rami_levy_club",
@@ -276,10 +276,10 @@
   },
   {
     "id": "irgoon_hamorim_benefits",
-    "name": "ארגון המורים",
+    "name": "ארגון המורים (תמורה)",
     "category": "employer_club",
-    "catalog_url": "https://easy.co.il/list/Irgoon-Hamorim-Benefits",
-    "hint": "הטבות ארגון המורים — כפי שמופיעות באיזי"
+    "catalog_url": "https://www.max.co.il/cards/tmura",
+    "hint": "הטבות ארגון המורים, תו הזהב וארנק המזון"
   },
   {
     "id": "histadrut_for_you",
@@ -339,10 +339,10 @@
   },
   {
     "id": "ashmoret_membership",
-    "name": "אשמורת",
+    "name": "אשמורת - הסתדרות המורים",
     "category": "retail_club",
-    "catalog_url": "https://easy.co.il/list/Ashmoret-Membership",
-    "hint": "הטבות אשמורת — כפי שמופיעות באיזי"
+    "catalog_url": "https://www.itu.org.il/",
+    "hint": "כרטיס אשמורת נטען ותווי קנייה (רמי לוי, קרפור, פוקס ועוד)"
   },
   {
     "id": "friends_clube",
