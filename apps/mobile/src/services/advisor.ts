@@ -41,8 +41,10 @@ import { benefits, merchantsById, ownedProgramIds, programNames } from './catalo
  * so the screen stays opt-in per question and the settings screen says so.
  */
 
+// 3.6 Flash, named as such: gemini-3.5-flash has been answered by it since
+// October, and an id that is quietly redirected can be retired the same way.
 const GEMINI_ENDPOINT =
-  'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent';
+  'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent';
 
 /**
  * Expo inlines `EXPO_PUBLIC_*` into the bundle, which means a key set here
