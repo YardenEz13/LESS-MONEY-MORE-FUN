@@ -454,7 +454,8 @@ const styles = StyleSheet.create({
   headerLine: { fontFamily: fonts.latinText, fontSize: 15, lineHeight: 22, color: ticket.onGround2 },
   titleCompact: { fontSize: 26, lineHeight: 30 },
   headerCrestRow: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
-  back: { flexDirection: 'row', alignItems: 'center', gap: space.s1 },
+  /* 44 tall in its own right: hitSlop is ignored on the web build. */
+  back: { flexDirection: 'row', alignItems: 'center', gap: space.s1, minHeight: 44, minWidth: 44 },
   backGlyph: { fontSize: 22, lineHeight: 24, color: ticket.muted },
   primary: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 5 },
   primaryDisabled: { backgroundColor: ticket.ground3, borderBottomColor: ticket.rule },
@@ -509,7 +510,8 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     ...type.input,
-    paddingVertical: space.s2 + 2,
+    /* 22 + 2 × 11 = 44: the field is a touch target like any other. */
+    paddingVertical: space.s2 + 3,
     textAlign: 'right',
   },
   searchClear: { paddingHorizontal: space.s2, paddingVertical: space.s1 },

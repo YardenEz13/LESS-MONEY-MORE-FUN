@@ -93,7 +93,8 @@ export function HomeScreen({
   const [undo, setUndo] = useState<{ id: string; name: string } | null>(null);
   useEffect(() => {
     if (!undo) return;
-    const timer = setTimeout(() => setUndo(null), 5000);
+    // Long enough to notice: once it goes, a muted ticket is out of every list.
+    const timer = setTimeout(() => setUndo(null), 8000);
     return () => clearTimeout(timer);
   }, [undo]);
   const hide = useCallback(

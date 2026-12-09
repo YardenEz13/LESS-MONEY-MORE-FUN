@@ -18,10 +18,9 @@ import { Text } from './ui';
 import { fonts, space, ticket } from '../theme';
 
 /**
- * Web-only CSS the RN style types do not name. react-native-web passes both
+ * Web-only CSS the RN style types do not name. react-native-web passes it
  * through: `touchAction` tells the browser which drags are ours, so a pull on a
- * sheet handle never scrolls the page under it; `overscrollBehavior` stops a
- * list that hits its end from dragging the page along.
+ * sheet handle never scrolls the page under it.
  */
 const webOnly = (css: Record<string, string>): ViewStyle | null =>
   Platform.OS === 'web' ? (css as unknown as ViewStyle) : null;
@@ -74,7 +73,9 @@ export function Sheet({
       y.setValue(screen);
       slide(0);
     } else if (mounted) {
-      slide(sheetHeight.current, () => setMounted(false));
+      // Out to the screen's height, not the sheet's: the scrim fades over that
+      // range, so this is where it reaches zero.
+      slide(screen, () => setMounted(false));
     }
     // Only the open/closed edge drives this, not every render.
   }, [visible]);
@@ -121,7 +122,7 @@ export function Sheet({
               </Pressable>
             </View>
           </View>
-          <View style={[styles.body, webOnly({ overscrollBehavior: 'contain' })]}>{children}</View>
+          <View style={styles.body}>{children}</View>
         </Animated.View>
       </View>
     </Modal>
@@ -158,23 +159,22 @@ export function SwipeAway({
       onPanResponderMove: (_, g) => x.setValue(g.dx),
       onPanResponderRelease: (_, g) => {
         const { width: w, onSwipe: done } = latest.current;
-        const out = Math.abs(g.dx) > w * 0.35 || Math.abs(g.vx) > 0.8;
+        // Distance only, no flick: a muted ticket leaves every list, so a stray fast
+        // drag must not be enough.
+        const out = Math.abs(g.dx) > w * 0.35;
         if (!out) {
           Animated.spring(x, { toValue: 0, speed: 20, bounciness: 0, useNativeDriver: native }).start();
           return;
         }
-        const to = Math.sign(g.dx || g.vx) * w;
+        const to = Math.sign(g.dx) * w;
         if (motionReduced()) {
-          x.setValue(0);
           done();
           return;
         }
         Animated.timing(x, { toValue: to, duration: 180, easing: Easing.in(Easing.quad), useNativeDriver: native }).start(
-          () => {
-            done();
-            // The row leaves the list; reset in case it is ever shown again.
-            x.setValue(0);
-          },
+          // No reset: the row unmounts once the list re-ranks, and resetting first
+          // would flash it back into place for a frame.
+          () => done(),
         );
       },
       onPanResponderTerminate: () =>

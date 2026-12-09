@@ -1051,12 +1051,12 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     gap: space.s2,
   },
-  back: { flexDirection: 'row', alignItems: 'center', gap: space.s1, minHeight: 40 },
+  back: { flexDirection: 'row', alignItems: 'center', gap: space.s1, minHeight: 44, minWidth: 44 },
   backGlyph: { fontSize: 22, lineHeight: 24, color: ticket.muted },
   backLabel: { fontFamily: fonts.latinText, fontSize: 15, lineHeight: 22, color: ticket.onGround2 },
   topControls: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
   topBtn: {
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: space.s3 - 4,
     justifyContent: 'center',
     borderWidth: border.hairline,
@@ -1097,7 +1097,7 @@ const styles = StyleSheet.create({
   controlsRow: { alignSelf: 'stretch', gap: space.s2 },
   sourceGroup: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s2 },
   miniChip: {
-    minHeight: 38,
+    minHeight: 44,
     paddingHorizontal: space.s3 - 4,
     justifyContent: 'center',
     borderWidth: border.hairline,
@@ -1182,7 +1182,7 @@ const styles = StyleSheet.create({
   drawerHint: { ...type.caption },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s2 },
   chip: {
-    minHeight: 38,
+    minHeight: 44,
     paddingHorizontal: space.s3 - 4,
     justifyContent: 'center',
     borderWidth: border.hairline,
@@ -1191,7 +1191,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sharp,
   },
   progChip: {
-    minHeight: 38,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.s2,

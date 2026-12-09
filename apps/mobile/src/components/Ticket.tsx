@@ -81,7 +81,12 @@ function Mark({
       accessibilityLabel={state === 'open' ? `לנקב: ${label}` : `לבטל ניקוב: ${label}`}
       hitSlop={(48 - size) / 2 + 2}
       onPress={onPunch}
-      style={({ pressed }) => pressed && styles.pressedDown}
+      // Padding, not only hitSlop: react-native-web ignores hitSlop, and a 36dp hole
+      // is under the 44 a thumb needs. The negative margin keeps the layout as drawn.
+      style={({ pressed }) => [
+        { padding: Math.max(0, (44 - size) / 2), margin: -Math.max(0, (44 - size) / 2) },
+        pressed && styles.pressedDown,
+      ]}
     >
       {face}
     </Pressable>

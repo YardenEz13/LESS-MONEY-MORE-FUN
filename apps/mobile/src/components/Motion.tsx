@@ -187,6 +187,14 @@ export function BootRoll() {
       ]),
     );
     loop.start();
+    // The shared flag may not have been read yet this early in launch: ask directly.
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((on) => {
+        if (!on) return;
+        loop.stop();
+        breath.setValue(1);
+      })
+      .catch(() => {});
     return () => loop.stop();
   }, [breath]);
   const block = (backgroundColor: string, height: number, width: DimensionValue = '100%') => (
