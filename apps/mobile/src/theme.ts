@@ -248,6 +248,9 @@ export const type = {
   /* Running text is the Latin-capable Hebrew face, as on the roll: the EFT faces
      are for names and figures, and read badly at paragraph length. */
   body: { fontFamily: fonts.latinText, fontSize: 15, lineHeight: 22, color: colors.textPrimary },
+  /* A field's text. 16, not body's 15: iOS Safari zooms the page into any input
+     set smaller than 16px, and the web build is what people open on a phone. */
+  input: { fontFamily: fonts.latinText, fontSize: 16, lineHeight: 22, color: colors.textPrimary },
   bodyStrong: {
     fontFamily: fonts.textSemibold,
     fontSize: 16,

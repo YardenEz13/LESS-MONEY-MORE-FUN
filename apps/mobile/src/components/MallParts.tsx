@@ -8,7 +8,7 @@ import {
   type Venue,
 } from '@sbr/core';
 import { Seam } from './Kit';
-import { FadeIn } from './Motion';
+import { Sheet } from './Gestures';
 import { Text, type Pointer } from './ui';
 import { programNames, venues } from '../services/catalog';
 import { fonts, space, ticket } from '../theme';
@@ -88,12 +88,15 @@ export function ComboTicket({ combo, onPress }: { combo: Combo; onPress: () => v
 
 /** The manual fallback: every tracked mall, tap to open or switch into it. */
 export function VenueSheet({
+  visible,
   countAt,
   onChoose,
   onClose,
   selectedVenueId,
   title = 'איפה אתה עכשיו?',
 }: {
+  /** Kept mounted by the caller and toggled, so the sheet can slide out. */
+  visible: boolean;
   countAt: (venueId: string) => string;
   onChoose: (venue: Venue) => void;
   onClose: () => void;
@@ -101,19 +104,8 @@ export function VenueSheet({
   title?: string;
 }) {
   return (
-    <FadeIn style={styles.sheet}>
-      <View style={styles.sheetHead}>
-        <Text style={styles.sheetTitle}>{title}</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="סגור"
-          onPress={onClose}
-          hitSlop={12}
-        >
-          <Text style={styles.sheetClose}>סגור</Text>
-        </Pressable>
-      </View>
-      <ScrollView style={styles.sheetList} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+    <Sheet visible={visible} onClose={onClose} title={title}>
+      <ScrollView keyboardShouldPersistTaps="handled">
         {venues.map((v) => {
           const active = v.id === selectedVenueId;
           return (
@@ -141,7 +133,7 @@ export function VenueSheet({
           );
         })}
       </ScrollView>
-    </FadeIn>
+    </Sheet>
   );
 }
 
@@ -170,19 +162,7 @@ const styles = StyleSheet.create({
   },
   comboVerdict: { fontFamily: fonts.display, fontSize: 14, lineHeight: 19, color: ticket.ink, marginTop: space.s1 },
 
-  sheet: { alignSelf: 'stretch', borderWidth: 1, borderColor: ticket.muted, backgroundColor: ticket.ground2 },
-  sheetHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.s3,
-    paddingVertical: space.s2 + 2,
-    borderBottomWidth: 1,
-    borderBottomColor: ticket.rule,
-  },
-  sheetTitle: { fontFamily: fonts.display, fontSize: 17, lineHeight: 22, color: ticket.onGround },
   sheetClose: { fontFamily: fonts.latinText, fontSize: 14, color: ticket.onGround2 },
-  sheetList: { maxHeight: 300 },
   sheetRow: {
     flexDirection: 'row',
     alignItems: 'center',

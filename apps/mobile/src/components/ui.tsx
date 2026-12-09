@@ -508,7 +508,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    ...type.body,
+    ...type.input,
     paddingVertical: space.s2 + 2,
     textAlign: 'right',
   },

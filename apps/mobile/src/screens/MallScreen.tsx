@@ -631,15 +631,14 @@ export function MallScreen({
 
       {locateNote && <Text style={styles.locateNote}>{locateNote}</Text>}
 
-      {picking && (
-        <VenueSheet
-          title="בחר קניון לסינון"
-          selectedVenueId={venue?.id}
-          countAt={countAt}
-          onChoose={selectVenue}
-          onClose={() => setPicking(false)}
-        />
-      )}
+      <VenueSheet
+        visible={picking}
+        title="בחר קניון לסינון"
+        selectedVenueId={venue?.id}
+        countAt={countAt}
+        onChoose={selectVenue}
+        onClose={() => setPicking(false)}
+      />
 
       {venue && (
         <>
@@ -1217,7 +1216,7 @@ const styles = StyleSheet.create({
   },
   spendInput: {
     flex: 1,
-    ...type.body,
+    ...type.input,
     backgroundColor: ticket.ground,
     borderWidth: border.hairline,
     borderColor: ticket.muted,

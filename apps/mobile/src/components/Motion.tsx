@@ -5,10 +5,13 @@ import {
   Easing,
   Platform,
   Pressable,
+  View,
+  type DimensionValue,
   type PressableProps,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { deepOf, space, stock, ticket } from '../theme';
 
 /**
  * Motion, in the ticket's terms: things drop, punch and slide a few points.
@@ -166,4 +169,40 @@ export function usePunchPop(punched: boolean): Animated.Value {
     was.current = punched;
   }, [punched, scale]);
   return scale;
+}
+
+/**
+ * What the screen shows while the fonts and the saved profile load: the roll's
+ * shape in its own stocks, breathing, instead of a lone spinner on paper. No
+ * text, since the faces are what is still loading.
+ */
+export function BootRoll() {
+  const breath = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (reduced) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(breath, { toValue: 0.55, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: native }),
+        Animated.timing(breath, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: native }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [breath]);
+  const block = (backgroundColor: string, height: number, width: DimensionValue = '100%') => (
+    <View style={{ backgroundColor, height, width, borderBottomWidth: 5, borderBottomColor: deepOf(backgroundColor) }} />
+  );
+  return (
+    <Animated.View
+      accessibilityLabel="טוען"
+      accessibilityRole="progressbar"
+      style={{ flex: 1, backgroundColor: ticket.ground, padding: space.s3, gap: space.s3, opacity: breath }}
+    >
+      <View style={{ height: 40, width: '62%', alignSelf: 'flex-start', backgroundColor: ticket.ground3 }} />
+      <View style={{ height: 20, width: '48%', alignSelf: 'flex-start', backgroundColor: ticket.ground2 }} />
+      {block(stock.coral, 220)}
+      {block(stock.marigold, 120)}
+      {block(stock.mint, 120)}
+    </Animated.View>
+  );
 }
