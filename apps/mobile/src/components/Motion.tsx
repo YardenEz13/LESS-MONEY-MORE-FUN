@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -157,7 +157,8 @@ export function useCountUp(value: number, duration = 600): number {
 export function usePunchPop(punched: boolean): Animated.Value {
   const scale = useRef(new Animated.Value(1)).current;
   const was = useRef(punched);
-  useEffect(() => {
+  // Layout effect: set 0.6 before paint, or the hole flashes at full size first.
+  useLayoutEffect(() => {
     if (punched && !was.current && !reduced) {
       scale.setValue(0.6);
       Animated.spring(scale, { toValue: 1, stiffness: 350, damping: 40, mass: 1, useNativeDriver: native }).start();

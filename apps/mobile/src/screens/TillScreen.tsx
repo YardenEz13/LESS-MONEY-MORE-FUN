@@ -1,7 +1,8 @@
 import React from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { displayMerchantName, formatValue, ticketFace, type Evaluation } from '@sbr/core';
 import { Crest } from '../components/Kit';
+import { PressDrop } from '../components/Motion';
 import { PrimaryButton, Text } from '../components/ui';
 import { programNames } from '../services/catalog';
 import { deepOf, fonts, space, stock as stocks, ticket } from '../theme';
@@ -39,18 +40,14 @@ export function TillScreen({ evaluation, stock, onClose, onRedeemed }: Props) {
           <Crest programId={benefit.program_id} size={24} />
           <Text style={styles.clubName}>{club}</Text>
         </View>
-        <Pressable
+        <PressDrop
           accessibilityRole="button"
           accessibilityLabel="סגור"
           onPress={onClose}
-          style={({ pressed }) => [
-            styles.close,
-            { borderBottomColor: deepOf(live ? stock : ticket.dead) },
-            pressed && styles.pressedDown,
-          ]}
+          style={[styles.close, { borderBottomColor: deepOf(live ? stock : ticket.dead) }]}
         >
           <Text style={styles.closeMark}>×</Text>
-        </Pressable>
+        </PressDrop>
       </View>
 
       <View style={styles.head}>
@@ -103,7 +100,6 @@ const styles = StyleSheet.create({
     backgroundColor: ticket.ground,
     borderBottomWidth: 4,
   },
-  pressedDown: { transform: [{ translateY: 3 }] },
   closeMark: { fontFamily: fonts.display, fontSize: 30, lineHeight: 34, color: ticket.ink },
   head: { paddingHorizontal: space.s3, paddingTop: space.s4, alignItems: 'flex-start', gap: 2 },
   kicker: { fontFamily: fonts.latinText, fontSize: 15, lineHeight: 22, color: ticket.ink2 },
