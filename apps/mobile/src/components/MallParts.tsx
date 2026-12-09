@@ -8,7 +8,8 @@ import {
   type Venue,
 } from '@sbr/core';
 import { Seam } from './Kit';
-import { Text } from './ui';
+import { FadeIn } from './Motion';
+import { Text, type Pointer } from './ui';
 import { programNames, venues } from '../services/catalog';
 import { fonts, space, ticket } from '../theme';
 
@@ -100,7 +101,7 @@ export function VenueSheet({
   title?: string;
 }) {
   return (
-    <View style={styles.sheet}>
+    <FadeIn style={styles.sheet}>
       <View style={styles.sheetHead}>
         <Text style={styles.sheetTitle}>{title}</Text>
         <Pressable
@@ -122,9 +123,9 @@ export function VenueSheet({
               accessibilityLabel={`${v.name}, ${v.city}`}
               aria-selected={active}
               onPress={() => onChoose(v)}
-              style={({ pressed }) => [
+              style={({ pressed, hovered }: Pointer) => [
                 styles.sheetRow,
-                (active || pressed) && styles.sheetRowPressed,
+                (active || pressed || hovered) && styles.sheetRowPressed,
               ]}
             >
               <View style={styles.sheetRowMeta}>
@@ -140,7 +141,7 @@ export function VenueSheet({
           );
         })}
       </ScrollView>
-    </View>
+    </FadeIn>
   );
 }
 

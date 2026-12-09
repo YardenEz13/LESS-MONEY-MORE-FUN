@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Pressable, StyleSheet, Text as RNText, useWindowDimensions, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text as RNText, useWindowDimensions, View } from 'react-native';
 import {
   applyDoneSteps,
   displayMerchantName,
@@ -10,6 +10,7 @@ import {
   type HoleState,
 } from '@sbr/core';
 import { Seam } from './Kit';
+import { PressDrop, usePunchPop } from './Motion';
 import { Text } from './ui';
 import { merchantLine, programNames } from '../services/catalog';
 import { usePunches } from '../state/punches';
@@ -54,6 +55,8 @@ function Mark({
   onPunch: (() => void) | null;
 }) {
   const shape = { width: size, height: size, borderRadius: size / 2 };
+  // Called before the early return: hooks run in the same order every render.
+  const pop = usePunchPop(state === 'punched');
   if (state === 'bad') {
     return (
       <View style={[shape, styles.bad]}>
@@ -63,7 +66,7 @@ function Mark({
   }
   const face =
     state === 'punched' ? (
-      <View style={[shape, styles.hole, { borderTopColor: deep }]} />
+      <Animated.View style={[shape, styles.hole, { borderTopColor: deep, transform: [{ scale: pop }] }]} />
     ) : (
       <View style={[shape, styles.open]}>
         <RNText style={styles.plus} allowFontScaling={false}>
@@ -212,7 +215,7 @@ export const Ticket = memo(function Ticket({ evaluation: given, size, stock, onP
   );
 
   return (
-    <Pressable
+    <PressDrop
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityActions={face.holes.filter(punchable).map((h) => ({
@@ -221,7 +224,7 @@ export const Ticket = memo(function Ticket({ evaluation: given, size, stock, onP
       }))}
       onAccessibilityAction={(e) => punch(keyOf(e.nativeEvent.actionName))}
       onPress={() => onPress(evaluation)}
-      style={({ pressed }) => [styles.ticket, background, depth, pressed && styles.pressedDown]}
+      style={[styles.ticket, background, depth]}
     >
       <Seam />
       {size === 'big' ? (
@@ -242,7 +245,7 @@ export const Ticket = memo(function Ticket({ evaluation: given, size, stock, onP
         </>
       )}
       {rail}
-    </Pressable>
+    </PressDrop>
   );
 });
 

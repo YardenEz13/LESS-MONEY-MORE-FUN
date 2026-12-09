@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -18,6 +18,7 @@ import {
   type UserProfile,
 } from '@sbr/core';
 import { ComboTicket, countLabel, NEVER_LISTED, VenueSheet } from '../components/MallParts';
+import { FadeIn, PressDrop, useCountUp } from '../components/Motion';
 import { stockFor, Ticket, type TicketSize } from '../components/Ticket';
 import { GhostButton, LivePill, SearchField, Text } from '../components/ui';
 import {
@@ -225,8 +226,21 @@ export function HomeScreen({
     [evaluations, notNow],
   );
 
+  // The roll's entrance: the first screenful rises in on mount, and the slim rows
+  // when the fold opens. Rows a FlatList remounts on scroll never replay it.
+  const fade = useRef({ until: Date.now() + 800, from: 0 });
+  const enter = (index: number, node: React.ReactNode) => {
+    const at = index - fade.current.from;
+    const play = Date.now() < fade.current.until && at >= 0 && at < 8;
+    return (
+      <FadeIn play={play} delay={play ? at * 40 : 0}>
+        {node}
+      </FadeIn>
+    );
+  };
+
   const renderRow = useCallback(
-    ({ item }: { item: Row }) => {
+    ({ item, index }: { item: Row; index: number }) => {
       switch (item.kind) {
         case 'head':
           return (
@@ -235,23 +249,27 @@ export function HomeScreen({
             </Text>
           );
         case 'ticket':
-          return (
+          return enter(
+            index,
             <Ticket
               evaluation={item.evaluation}
               size={item.size}
               stock={stockFor(item.evaluation.benefit.program_id, owned)}
               onPress={onSelect}
-            />
+            />,
           );
         case 'combo':
-          return <ComboTicket combo={item.combo} onPress={() => onSelect(item.combo.parts[0])} />;
+          return enter(index, <ComboTicket combo={item.combo} onPress={() => onSelect(item.combo.parts[0])} />);
         case 'fold':
           return (
             <Pressable
               accessibilityRole="button"
               aria-expanded={foldOpen}
               accessibilityLabel={`לא עכשיו, ${item.count} הטבות`}
-              onPress={() => setFoldOpen((open) => !open)}
+              onPress={() => {
+                if (!foldOpen) fade.current = { until: Date.now() + 600, from: index + 1 };
+                setFoldOpen((open) => !open);
+              }}
               style={styles.fold}
             >
               <Text style={styles.foldTitle}>לא עכשיו ({item.count})</Text>
@@ -468,9 +486,13 @@ function WhereAmI({
 }
 
 function Stat({ figure, label, color }: { figure: number; label: string; color: string }) {
+  const shown = useCountUp(figure);
   return (
     <View style={styles.stat}>
-      <Text style={[styles.statFigure, { color }]}>{figure}</Text>
+      {/* The label carries the final figure, so a screen reader never hears the count. */}
+      <Text style={[styles.statFigure, { color }]} accessibilityLabel={String(figure)}>
+        {shown}
+      </Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
@@ -480,19 +502,18 @@ function Stat({ figure, label, color }: { figure: number; label: string; color: 
 function BarAction({ label, onPress, primary }: { label: string; onPress: () => void; primary?: boolean }) {
   const fill = primary ? stock.mint : stock.bone;
   return (
-    <Pressable
+    <PressDrop
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.barAction,
         primary && styles.barActionPrimary,
         { backgroundColor: fill, borderBottomColor: deepOf(fill) },
-        pressed && styles.barActionPressed,
       ]}
     >
       <Text style={[styles.barLabel, primary && styles.barLabelPrimary]}>{label}</Text>
-    </Pressable>
+    </PressDrop>
   );
 }
 
@@ -643,7 +664,6 @@ const styles = StyleSheet.create({
   },
   barAction: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 4 },
   barActionPrimary: { flex: 1.5, minHeight: 62, borderBottomWidth: 5 },
-  barActionPressed: { transform: [{ translateY: 3 }] },
   barLabel: { fontFamily: fonts.display, fontSize: 21, lineHeight: 26, color: ticket.ink },
   barLabelPrimary: { fontSize: 28, lineHeight: 32 },
 });
