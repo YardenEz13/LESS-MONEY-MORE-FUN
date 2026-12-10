@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { latinRuns } from '@sbr/core';
 import { Crest, Seam } from './Kit';
+import { PressDrop } from './Motion';
 import {
   border,
   colors,
@@ -23,6 +24,13 @@ import {
   useCompact,
   webInputReset,
 } from '../theme';
+
+/**
+ * Pressable's style callback as react-native-web calls it. RN's types only name
+ * `pressed`; the web build adds `hovered`, set for a real mouse and never for
+ * touch, so a hover fill only ever shows where hover exists.
+ */
+export type Pointer = { pressed: boolean; hovered?: boolean };
 
 /**
  * A note that applies to every control in the app, not just the ones here:
@@ -187,21 +195,20 @@ export function PrimaryButton({
 }) {
   const base = tone === 'plate' ? colors.surfacePlate : colors.surfacePrimary;
   return (
-    <Pressable
+    <PressDrop
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       disabled={!!disabled}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.primary,
         { backgroundColor: base, borderBottomColor: deepOf(base) },
-        pressed && !disabled && styles.primaryPressed,
         disabled && styles.primaryDisabled,
       ]}
     >
       <Text style={[type.button, disabled && styles.primaryDisabledLabel]}>{label}</Text>
-    </Pressable>
+    </PressDrop>
   );
 }
 
@@ -223,9 +230,10 @@ export function GhostButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={({ pressed, hovered }: Pointer) => [
         styles.ghost,
         danger && styles.ghostDanger,
+        hovered && !pressed && { backgroundColor: ticket.ground2 },
         pressed && (danger ? styles.ghostDangerPressed : styles.ghostPressed),
         style,
       ]}
@@ -448,7 +456,10 @@ export function ListRow({
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.listRow, (selected || pressed) && styles.listRowOn]}
+      style={({ pressed, hovered }: Pointer) => [
+        styles.listRow,
+        (selected || pressed || hovered) && styles.listRowOn,
+      ]}
       {...rest}
     >
       {children}
@@ -499,11 +510,13 @@ const styles = StyleSheet.create({
   headerLine: { fontFamily: fonts.latinText, fontSize: 14.5, lineHeight: 20, color: ticket.onGround2 },
   titleCompact: { fontSize: 26, lineHeight: 30 },
   headerCrestRow: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
+  /* 44 tall in its own right: hitSlop is ignored on the web build. */
   back: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.s1,
-    minHeight: 32,
+    minHeight: 44,
+    minWidth: 44,
     paddingEnd: space.s2,
   },
   backPressed: { opacity: 0.65 },
@@ -516,8 +529,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderBottomWidth: 5,
   },
-  /* The block drops onto its overprint. */
-  primaryPressed: { transform: [{ translateY: 3 }] },
   primaryDisabled: { backgroundColor: ticket.ground3, borderBottomColor: ticket.rule },
   primaryDisabledLabel: { color: colors.textDisabled },
   ghost: {
@@ -606,8 +617,9 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    ...type.body,
-    paddingVertical: space.s2,
+    ...type.input,
+    /* 22 + 2 × 11 = 44: the field is a touch target like any other. */
+    paddingVertical: space.s2 + 3,
     textAlign: 'right',
     writingDirection: 'rtl',
   },

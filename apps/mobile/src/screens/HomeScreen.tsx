@@ -1,13 +1,16 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Pressable,
+  RefreshControl,
   StyleSheet,
   View,
 } from 'react-native';
 import {
   catalogIsStale,
+  displayMerchantName,
   findCombos,
   hiddenBenefitIds,
   matchesQuery,
@@ -18,6 +21,8 @@ import {
   type UserProfile,
 } from '@sbr/core';
 import { ComboTicket, countLabel, NEVER_LISTED, VenueSheet } from '../components/MallParts';
+import { SwipeAway } from '../components/Gestures';
+import { FadeIn, native, PressDrop, useCountUp } from '../components/Motion';
 import { stockFor, Ticket, type TicketSize } from '../components/Ticket';
 import { GhostButton, LivePill, SearchField, Text } from '../components/ui';
 import {
@@ -61,6 +66,8 @@ interface Props {
   onOpenStats: () => void;
   onOpenAdvisor: () => void;
   onOpenWatch: () => void;
+  /** Mute or unmute one benefit; the same call undoes itself. */
+  onToggleMute: (benefitId: string) => void;
 }
 
 export function HomeScreen({
@@ -73,6 +80,7 @@ export function HomeScreen({
   onOpenStats,
   onOpenAdvisor,
   onOpenWatch,
+  onToggleMute,
 }: Props) {
   const [query, setQuery] = useState('');
   const [foldOpen, setFoldOpen] = useState(false);
@@ -81,6 +89,26 @@ export function HomeScreen({
   const [here, setHere] = useState<Coordinates | null>(null);
   const [picking, setPicking] = useState(false);
   const [locating, setLocating] = useState(false);
+
+  /** The ticket just swiped away, while its undo is still on offer. */
+  const [undo, setUndo] = useState<{ id: string; name: string } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    // Long enough to notice: once it goes, a muted ticket is out of every list.
+    const timer = setTimeout(() => setUndo(null), 8000);
+    return () => clearTimeout(timer);
+  }, [undo]);
+  const hide = useCallback(
+    (e: Evaluation) => {
+      onToggleMute(e.benefit.id);
+      setUndo({ id: e.benefit.id, name: displayMerchantName(e.benefit.merchant_name) });
+    },
+    [onToggleMute],
+  );
+
+  /** Scroll offset, on the native thread: drives the large title's collapse. */
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const list = useRef<FlatList<Row>>(null);
 
   const locate = useCallback(async () => {
     setLocating(true);
@@ -226,8 +254,21 @@ export function HomeScreen({
     [evaluations, notNow],
   );
 
+  // The roll's entrance: the first screenful rises in on mount, and the slim rows
+  // when the fold opens. Rows a FlatList remounts on scroll never replay it.
+  const fade = useRef({ until: Date.now() + 800, from: 0 });
+  const enter = (index: number, node: React.ReactNode) => {
+    const at = index - fade.current.from;
+    const play = Date.now() < fade.current.until && at >= 0 && at < 8;
+    return (
+      <FadeIn play={play} delay={play ? at * 40 : 0}>
+        {node}
+      </FadeIn>
+    );
+  };
+
   const renderRow = useCallback(
-    ({ item }: { item: Row }) => {
+    ({ item, index }: { item: Row; index: number }) => {
       switch (item.kind) {
         case 'head':
           return (
@@ -239,23 +280,29 @@ export function HomeScreen({
             </View>
           );
         case 'ticket':
-          return (
-            <Ticket
-              evaluation={item.evaluation}
-              size={item.size}
-              stock={stockFor(item.evaluation.benefit.program_id, owned)}
-              onPress={onSelect}
-            />
+          return enter(
+            index,
+            <SwipeAway label="השתק" onSwipe={() => hide(item.evaluation)}>
+              <Ticket
+                evaluation={item.evaluation}
+                size={item.size}
+                stock={stockFor(item.evaluation.benefit.program_id, owned)}
+                onPress={onSelect}
+              />
+            </SwipeAway>,
           );
         case 'combo':
-          return <ComboTicket combo={item.combo} onPress={() => onSelect(item.combo.parts[0])} />;
+          return enter(index, <ComboTicket combo={item.combo} onPress={() => onSelect(item.combo.parts[0])} />);
         case 'fold':
           return (
             <Pressable
               accessibilityRole="button"
               aria-expanded={foldOpen}
               accessibilityLabel={`לא עכשיו, ${item.count} הטבות`}
-              onPress={() => setFoldOpen((open) => !open)}
+              onPress={() => {
+                if (!foldOpen) fade.current = { until: Date.now() + 600, from: index + 1 };
+                setFoldOpen((open) => !open);
+              }}
               style={styles.fold}
             >
               <Text style={styles.foldTitle}>לא עכשיו · {item.count}</Text>
@@ -286,6 +333,7 @@ export function HomeScreen({
       evaluations.length,
       foldOpen,
       here,
+      hide,
       hereIds,
       onOpenSettings,
       onSelect,
@@ -302,7 +350,8 @@ export function HomeScreen({
     <View style={styles.screen}>
       {/* FlatList, not map-in-a-ScrollView: someone holding a few clubs has
           thousands of rows, and mounting them all froze the screen on a phone. */}
-      <FlatList
+      <Animated.FlatList
+        ref={list}
         data={rows}
         keyExtractor={(row: Row) => row.key}
         renderItem={renderRow}
@@ -311,12 +360,24 @@ export function HomeScreen({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+          useNativeDriver: native,
+        })}
+        scrollEventThrottle={16}
+        // Pull down to ask "where am I?": the same as the button, in the thumb's
+        // reach. Native only; react-native-web has no pull gesture to give it.
+        refreshControl={
+          <RefreshControl refreshing={locating} onRefresh={locate} tintColor={ticket.onGround} colors={[ticket.ink]} />
+        }
         ListHeaderComponent={
           <View style={styles.head}>
             <View style={styles.titleRow}>
-              <Text accessibilityRole="header" style={styles.title}>
+              <Animated.Text
+                accessibilityRole="header"
+                style={[styles.title, { opacity: scrollY.interpolate({ inputRange: [0, 48], outputRange: [1, 0], extrapolate: 'clamp' }) }]}
+              >
                 {pinned ? 'מה אפשר פה עכשיו' : 'מה אפשר עכשיו'}
-              </Text>
+              </Animated.Text>
               {/* Geofencing armed is the one genuinely live state; off sits quietly
                   inline beside the title so it does not eat a whole banner row. */}
               {geofenceActive ? (
@@ -357,17 +418,6 @@ export function HomeScreen({
               onClear={() => setHere(null)}
             />
 
-            {picking && (
-              <VenueSheet
-                countAt={countAt}
-                onChoose={(chosen) => {
-                  setHere(null);
-                  setPicking(false);
-                  onOpenMall(chosen.id);
-                }}
-                onClose={() => setPicking(false)}
-              />
-            )}
 
             <View style={styles.searchRow}>
               <SearchField
@@ -382,6 +432,65 @@ export function HomeScreen({
           </View>
         }
       />
+
+      {/* The large title, collapsed: once the head scrolls away, a slim bar keeps
+          the question and the ready count in view and a way back to search. It sits
+          above the screen's top edge until then, so it never catches a tap. */}
+      <Animated.View
+        pointerEvents="box-none"
+        style={[
+          styles.compact,
+          {
+            opacity: scrollY.interpolate({ inputRange: [40, 72], outputRange: [0, 1], extrapolate: 'clamp' }),
+            transform: [
+              { translateY: scrollY.interpolate({ inputRange: [40, 72], outputRange: [-64, 0], extrapolate: 'clamp' }) },
+            ],
+          },
+        ]}
+      >
+        <Text style={styles.compactTitle} numberOfLines={1}>
+          {pinned ? 'מה אפשר פה עכשיו' : 'מה אפשר עכשיו'}
+        </Text>
+        <Text style={styles.compactCount}>{readyCount} מוכנות</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="חזרה לראש הרשימה ולחיפוש"
+          onPress={() => list.current?.scrollToOffset({ offset: 0, animated: true })}
+          style={styles.compactButton}
+        >
+          <Text style={styles.compactButtonLabel}>חיפוש ↑</Text>
+        </Pressable>
+      </Animated.View>
+
+      <VenueSheet
+        visible={picking}
+        countAt={countAt}
+        onChoose={(chosen) => {
+          setHere(null);
+          setPicking(false);
+          onOpenMall(chosen.id);
+        }}
+        onClose={() => setPicking(false)}
+      />
+
+      {undo && (
+        <FadeIn style={styles.toast}>
+          <Text style={styles.toastText} numberOfLines={1}>
+            הושתק: {undo.name}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`ביטול ההשתקה של ${undo.name}`}
+            onPress={() => {
+              onToggleMute(undo.id);
+              setUndo(null);
+            }}
+            style={styles.toastButton}
+          >
+            <Text style={styles.toastAction}>ביטול</Text>
+          </Pressable>
+        </FadeIn>
+      )}
 
       {/* At the bottom, where a thumb reaches while the other hand holds a wallet. */}
       <View style={styles.actions}>
@@ -479,9 +588,13 @@ function Stat({
   label: string;
 }) {
   const compact = useCompact();
+  const shown = useCountUp(figure);
   return (
     <View style={[styles.stat, compact && styles.statCompact]}>
-      <Text style={[styles.statFigure, compact && styles.statFigureCompact]}>{figure}</Text>
+      {/* The label carries the final figure, so a screen reader never hears the count. */}
+      <Text style={[styles.statFigure, compact && styles.statFigureCompact]} accessibilityLabel={String(figure)}>
+        {shown}
+      </Text>
       <Text style={styles.statLabel} numberOfLines={1}>
         {label}
       </Text>
@@ -492,18 +605,17 @@ function Stat({
 /** Quiet bottom navigation chrome: flat paper tabs that never compete with the ticket roll. */
 function BarAction({ label, onPress, primary }: { label: string; onPress: () => void; primary?: boolean }) {
   return (
-    <Pressable
+    <PressDrop
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.barAction,
         primary && styles.barActionPrimary,
-        pressed && styles.barActionPressed,
       ]}
     >
       <Text style={[styles.barLabel, primary && styles.barLabelPrimary]}>{label}</Text>
-    </Pressable>
+    </PressDrop>
   );
 }
 
@@ -633,6 +745,42 @@ const styles = StyleSheet.create({
     paddingTop: space.s3,
     paddingBottom: space.s2,
   },
+  compact: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    columnGap: space.s2,
+    minHeight: 52,
+    paddingHorizontal: space.s3,
+    backgroundColor: ticket.ground,
+    borderBottomWidth: 1,
+    borderBottomColor: ticket.rule,
+  },
+  compactTitle: { flexShrink: 1, fontFamily: fonts.display, fontSize: 20, lineHeight: 24, color: ticket.onGround },
+  compactCount: { flex: 1, fontFamily: fonts.latinText, fontSize: 13.5, color: ticket.good },
+  compactButton: { minHeight: 44, paddingHorizontal: space.s2, justifyContent: 'center' },
+  compactButtonLabel: { fontFamily: fonts.latinText, fontSize: 14, color: ticket.onGround, textDecorationLine: 'underline' },
+
+  /* The undo sits right above the bar, where the thumb that swiped already is. */
+  toast: {
+    position: 'absolute',
+    left: space.s3,
+    right: space.s3,
+    bottom: 92,
+    flexDirection: 'row',
+    alignItems: 'center',
+    columnGap: space.s2,
+    minHeight: 52,
+    paddingStart: space.s3,
+    backgroundColor: ticket.onGround,
+  },
+  toastText: { flex: 1, fontFamily: fonts.latinText, fontSize: 14.5, color: ticket.ground },
+  toastButton: { minHeight: 52, minWidth: 64, paddingHorizontal: space.s3, alignItems: 'center', justifyContent: 'center' },
+  toastAction: { fontFamily: fonts.display, fontSize: 18, color: stock.marigold },
+
   rollHead: {
     fontFamily: fonts.display,
     fontSize: 22,
@@ -711,7 +859,6 @@ const styles = StyleSheet.create({
   barActionPrimary: {
     backgroundColor: stock.mint,
   },
-  barActionPressed: { backgroundColor: ticket.ground2 },
   barLabel: { fontFamily: fonts.textMedium, fontSize: 14, lineHeight: 20, color: ticket.onGround },
   barLabelPrimary: { fontFamily: fonts.textBold, color: ticket.ink },
 });

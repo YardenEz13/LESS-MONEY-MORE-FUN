@@ -1,7 +1,8 @@
 import React from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { displayMerchantName, formatValue, ticketFace, type Evaluation } from '@sbr/core';
 import { Crest, Seam } from '../components/Kit';
+import { PressDrop } from '../components/Motion';
 import { PrimaryButton, Text } from '../components/ui';
 import { programNames } from '../services/catalog';
 import { deepOf, fonts, space, stock as stocks, ticket, type } from '../theme';
@@ -44,18 +45,14 @@ export function TillScreen({ evaluation, stock, onClose, onRedeemed }: Props) {
             {club}
           </Text>
         </View>
-        <Pressable
+        <PressDrop
           accessibilityRole="button"
           accessibilityLabel="סגור"
           onPress={onClose}
-          style={({ pressed }) => [
-            styles.close,
-            { borderBottomColor: deepOf(fill) },
-            pressed && styles.pressedDown,
-          ]}
+          style={[styles.close, { borderBottomColor: deepOf(fill) }]}
         >
           <Text style={styles.closeMark}>×</Text>
-        </Pressable>
+        </PressDrop>
       </View>
 
       <View style={styles.head}>
@@ -136,7 +133,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 4,
     flexShrink: 0,
   },
-  pressedDown: { transform: [{ translateY: 2 }] },
   closeMark: { fontFamily: fonts.textBold, fontSize: 24, lineHeight: 26, color: ticket.ink },
   head: { paddingHorizontal: space.s3, paddingTop: space.s3 + 4, alignItems: 'flex-start', gap: space.s1 },
   kicker: { fontFamily: fonts.textMedium, fontSize: 14, lineHeight: 20, color: ticket.ink2 },

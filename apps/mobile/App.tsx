@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, StyleSheet, View } from 'react-native';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -37,6 +37,7 @@ import { clearRejections, loadProfile, rejectBenefit, saveProfile, toggleMuted }
 import { logEvent } from './src/state/events';
 import { colors, enforceRtl } from './src/theme';
 import { stockFor } from './src/components/Ticket';
+import { BootRoll } from './src/components/Motion';
 
 enforceRtl();
 
@@ -265,7 +266,7 @@ function AppRoot() {
   if (!fontsLoaded || !profile) {
     return (
       <SafeAreaView style={styles.centered}>
-        <ActivityIndicator color={colors.surfacePrimary} />
+        <BootRoll />
       </SafeAreaView>
     );
   }
@@ -316,6 +317,7 @@ function AppRoot() {
                 onOpenStats={() => navigation.navigate('stats')}
                 onOpenAdvisor={() => navigation.navigate('advisor')}
                 onOpenWatch={() => navigation.navigate('watch')}
+                onToggleMute={(benefitId) => persist(toggleMuted(profile, benefitId))}
               />
             )}
           </Stack.Screen>
@@ -386,7 +388,12 @@ function AppRoot() {
             }}
           </Stack.Screen>
 
-          <Stack.Screen name="till">
+          {/* Till mode rises from the bottom like a pass out of a wallet, and a
+              swipe down puts it back. Vertical, so it reads the same right to left. */}
+          <Stack.Screen
+            name="till"
+            options={{ animation: 'slide_from_bottom', gestureDirection: 'vertical', fullScreenGestureEnabled: true }}
+          >
             {({ navigation, route }) => {
               const { evaluation } = route.params;
               return (
@@ -455,5 +462,5 @@ function AppRoot() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surfacePage },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfacePage },
+  centered: { flex: 1, backgroundColor: colors.surfacePage },
 });

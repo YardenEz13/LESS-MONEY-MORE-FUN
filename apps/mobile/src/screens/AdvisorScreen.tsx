@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
   content: { paddingBottom: space.s6, gap: space.s3 },
   ask: { paddingHorizontal: space.s3, gap: space.s2 },
   input: {
-    ...type.body,
+    ...type.input,
     backgroundColor: ticket.ground2,
     borderWidth: border.hairline,
     borderColor: ticket.rule,

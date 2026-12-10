@@ -492,7 +492,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s2, alignSelf: 'stretch' },
   field: { alignSelf: 'stretch', gap: space.s1 },
   input: {
-    ...type.body,
+    ...type.input,
     backgroundColor: ticket.ground,
     borderWidth: border.hairline,
     borderColor: ticket.rule,

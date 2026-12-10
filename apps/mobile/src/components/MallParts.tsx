@@ -8,7 +8,8 @@ import {
   type Venue,
 } from '@sbr/core';
 import { Seam } from './Kit';
-import { Text } from './ui';
+import { Sheet } from './Gestures';
+import { Text, type Pointer } from './ui';
 import { programNames, venues } from '../services/catalog';
 import { border, colors, deepOf, fonts, space, ticket } from '../theme';
 
@@ -89,12 +90,15 @@ export function ComboTicket({ combo, onPress }: { combo: Combo; onPress: () => v
 
 /** The manual fallback: every tracked mall, tap to open or switch into it. */
 export function VenueSheet({
+  visible,
   countAt,
   onChoose,
   onClose,
   selectedVenueId,
   title = 'איפה אתה עכשיו?',
 }: {
+  /** Kept mounted by the caller and toggled, so the sheet can slide out. */
+  visible: boolean;
   countAt: (venueId: string) => string;
   onChoose: (venue: Venue) => void;
   onClose: () => void;
@@ -102,25 +106,8 @@ export function VenueSheet({
   title?: string;
 }) {
   return (
-    <View style={styles.sheet}>
-      <View style={styles.sheetHead}>
-        <Text style={styles.sheetTitle}>{title}</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="סגור"
-          onPress={onClose}
-          hitSlop={12}
-          style={({ pressed }) => pressed && styles.pressed}
-        >
-          <Text style={styles.sheetCloseAction}>סגור</Text>
-        </Pressable>
-      </View>
-      <ScrollView
-        style={styles.sheetList}
-        nestedScrollEnabled
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
+    <Sheet visible={visible} onClose={onClose} title={title}>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {venues.map((v, i) => {
           const active = v.id === selectedVenueId;
           return (
@@ -130,11 +117,11 @@ export function VenueSheet({
               accessibilityLabel={`${v.name}, ${v.city}`}
               aria-selected={active}
               onPress={() => onChoose(v)}
-              style={({ pressed }) => [
+              style={({ pressed, hovered }: Pointer) => [
                 styles.sheetRow,
                 i === venues.length - 1 && styles.sheetRowLast,
                 active && styles.sheetRowActive,
-                pressed && styles.sheetRowPressed,
+                (pressed || hovered) && styles.sheetRowPressed,
               ]}
             >
               <View style={styles.sheetRowMeta}>
@@ -152,7 +139,7 @@ export function VenueSheet({
           );
         })}
       </ScrollView>
-    </View>
+    </Sheet>
   );
 }
 
@@ -191,30 +178,7 @@ const styles = StyleSheet.create({
   },
   comboVerdict: { fontFamily: fonts.display, fontSize: 15, lineHeight: 20, color: ticket.ink },
 
-  sheet: {
-    alignSelf: 'stretch',
-    borderWidth: border.hairline,
-    borderColor: ticket.onGround,
-    backgroundColor: ticket.ground2,
-  },
-  sheetHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.s3,
-    paddingVertical: space.s12,
-    borderBottomWidth: border.hairline,
-    borderBottomColor: ticket.rule,
-    backgroundColor: ticket.ground3,
-  },
-  sheetTitle: { fontFamily: fonts.display, fontSize: 18, lineHeight: 22, color: ticket.onGround },
-  sheetCloseAction: {
-    fontFamily: fonts.textMedium,
-    fontSize: 14,
-    color: ticket.onGround,
-    textDecorationLine: 'underline',
-  },
-  sheetList: { maxHeight: 300 },
+  sheetClose: { fontFamily: fonts.latinText, fontSize: 14, color: ticket.onGround2 },
   sheetRow: {
     flexDirection: 'row',
     alignItems: 'center',

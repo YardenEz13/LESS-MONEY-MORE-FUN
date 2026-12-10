@@ -636,15 +636,14 @@ export function MallScreen({
 
       {locateNote && <Text style={styles.locateNote}>{locateNote}</Text>}
 
-      {picking && (
-        <VenueSheet
-          title="בחר קניון לסינון"
-          selectedVenueId={venue?.id}
-          countAt={countAt}
-          onChoose={selectVenue}
-          onClose={() => setPicking(false)}
-        />
-      )}
+      <VenueSheet
+        visible={picking}
+        title="בחר קניון לסינון"
+        selectedVenueId={venue?.id}
+        countAt={countAt}
+        onChoose={selectVenue}
+        onClose={() => setPicking(false)}
+      />
 
       {venue && (
         <>
@@ -1095,12 +1094,12 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     gap: space.s2,
   },
-  back: { flexDirection: 'row', alignItems: 'center', gap: space.s1, minHeight: 40 },
+  back: { flexDirection: 'row', alignItems: 'center', gap: space.s1, minHeight: 44, minWidth: 44 },
   backGlyph: { fontSize: 22, lineHeight: 24, color: ticket.muted },
   backLabel: { fontFamily: fonts.latinText, fontSize: 15, lineHeight: 22, color: ticket.onGround2 },
   topControls: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
   topBtn: {
-    minHeight: 36,
+    minHeight: 44,
     paddingHorizontal: space.s12,
     justifyContent: 'center',
     borderWidth: border.hairline,
@@ -1258,7 +1257,7 @@ const styles = StyleSheet.create({
     gap: space.s2,
   },
   chip: {
-    minHeight: 36,
+    minHeight: 44,
     paddingHorizontal: space.s12,
     justifyContent: 'center',
     borderWidth: border.hairline,
@@ -1274,7 +1273,7 @@ const styles = StyleSheet.create({
   },
   chipPressed: { backgroundColor: ticket.ground3 },
   progChip: {
-    minHeight: 36,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.s2,
@@ -1300,7 +1299,7 @@ const styles = StyleSheet.create({
   },
   spendInput: {
     flex: 1,
-    ...type.body,
+    ...type.input,
     backgroundColor: ticket.ground,
     borderWidth: border.hairline,
     borderColor: ticket.rule,

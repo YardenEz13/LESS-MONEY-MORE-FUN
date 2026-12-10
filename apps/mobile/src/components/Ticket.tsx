@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Pressable, StyleSheet, Text as RNText, useWindowDimensions, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text as RNText, useWindowDimensions, View } from 'react-native';
 import {
   applyDoneSteps,
   displayMerchantName,
@@ -11,6 +11,7 @@ import {
   type HoleState,
 } from '@sbr/core';
 import { Seam } from './Kit';
+import { PressDrop, usePunchPop } from './Motion';
 import { Text } from './ui';
 import { merchantLine, programNames } from '../services/catalog';
 import { usePunches } from '../state/punches';
@@ -55,6 +56,8 @@ function Mark({
   onPunch: (() => void) | null;
 }) {
   const shape = { width: size, height: size, borderRadius: size / 2 };
+  // Called before the early return: hooks run in the same order every render.
+  const pop = usePunchPop(state === 'punched');
   if (state === 'bad') {
     return (
       <View style={[shape, styles.bad]}>
@@ -64,7 +67,7 @@ function Mark({
   }
   const face =
     state === 'punched' ? (
-      <View style={[shape, styles.hole, { borderTopColor: deep }]} />
+      <Animated.View style={[shape, styles.hole, { borderTopColor: deep, transform: [{ scale: pop }] }]} />
     ) : (
       <View style={[shape, styles.open]}>
         <RNText style={styles.plus} allowFontScaling={false}>
@@ -79,7 +82,12 @@ function Mark({
       accessibilityLabel={state === 'open' ? `לנקב: ${label}` : `לבטל ניקוב: ${label}`}
       hitSlop={(48 - size) / 2 + 2}
       onPress={onPunch}
-      style={({ pressed }) => pressed && styles.pressedDown}
+      // Padding, not only hitSlop: react-native-web ignores hitSlop, and a 36dp hole
+      // is under the 44 a thumb needs. The negative margin keeps the layout as drawn.
+      style={({ pressed }) => [
+        { padding: Math.max(0, (44 - size) / 2), margin: -Math.max(0, (44 - size) / 2) },
+        pressed && styles.pressedDown,
+      ]}
     >
       {face}
     </Pressable>
@@ -237,7 +245,7 @@ export const Ticket = memo(function Ticket({ evaluation: given, size, stock, onP
   return (
     <View style={[styles.ticketWrap, background, depth]}>
       <Seam />
-      <Pressable
+      <PressDrop
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityActions={face.holes.filter(punchable).map((h) => ({
@@ -246,7 +254,7 @@ export const Ticket = memo(function Ticket({ evaluation: given, size, stock, onP
         }))}
         onAccessibilityAction={(e) => punch(keyOf(e.nativeEvent.actionName))}
         onPress={() => onPress(evaluation)}
-        style={({ pressed }) => [styles.ticketBody, pressed && styles.pressed]}
+        style={styles.ticketBody}
       >
         {size === 'big' ? (
           <>
@@ -265,7 +273,7 @@ export const Ticket = memo(function Ticket({ evaluation: given, size, stock, onP
             <Text style={styles.verdict}>{face.verdict}</Text>
           </>
         )}
-      </Pressable>
+      </PressDrop>
       {rail}
     </View>
   );
