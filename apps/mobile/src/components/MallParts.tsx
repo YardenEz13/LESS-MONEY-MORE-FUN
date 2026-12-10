@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
   displayMerchantName,
   REFERENCE_BASKET_ILS,
@@ -10,7 +10,7 @@ import {
 import { Seam } from './Kit';
 import { Text } from './ui';
 import { programNames, venues } from '../services/catalog';
-import { fonts, space, ticket } from '../theme';
+import { border, colors, deepOf, fonts, space, ticket } from '../theme';
 
 /** Blocked for a reason about this person's list, not about today: never shown. */
 export const NEVER_LISTED: ReadonlySet<BlockerCode> = new Set<BlockerCode>([
@@ -70,12 +70,14 @@ export function ComboTicket({ combo, onPress }: { combo: Combo; onPress: () => v
           </Text>
         </View>
       </View>
-      <Text style={styles.comboLine} numberOfLines={1}>
-        {first.benefit.conditions.raw_text_summary}
-      </Text>
-      <Text style={styles.comboLine} numberOfLines={1}>
-        {second.benefit.conditions.raw_text_summary}
-      </Text>
+      <View style={styles.comboParts}>
+        <Text style={styles.comboLine} numberOfLines={1}>
+          {first.benefit.conditions.raw_text_summary}
+        </Text>
+        <Text style={styles.comboLine} numberOfLines={1}>
+          {second.benefit.conditions.raw_text_summary}
+        </Text>
+      </View>
       <Text style={styles.comboVerdict} numberOfLines={2}>
         {combo.confirmed
           ? 'שני התקנונים מתירים כפל · ההערכה לפי הסדר הפחות מיטיב'
@@ -108,12 +110,18 @@ export function VenueSheet({
           accessibilityLabel="סגור"
           onPress={onClose}
           hitSlop={12}
+          style={({ pressed }) => pressed && styles.pressed}
         >
-          <Text style={styles.sheetClose}>סגור</Text>
+          <Text style={styles.sheetCloseAction}>סגור</Text>
         </Pressable>
       </View>
-      <ScrollView style={styles.sheetList} nestedScrollEnabled keyboardShouldPersistTaps="handled">
-        {venues.map((v) => {
+      <ScrollView
+        style={styles.sheetList}
+        nestedScrollEnabled
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {venues.map((v, i) => {
           const active = v.id === selectedVenueId;
           return (
             <Pressable
@@ -124,18 +132,22 @@ export function VenueSheet({
               onPress={() => onChoose(v)}
               style={({ pressed }) => [
                 styles.sheetRow,
-                (active || pressed) && styles.sheetRowPressed,
+                i === venues.length - 1 && styles.sheetRowLast,
+                active && styles.sheetRowActive,
+                pressed && styles.sheetRowPressed,
               ]}
             >
               <View style={styles.sheetRowMeta}>
-                <Text style={styles.sheetRowName} numberOfLines={1}>
+                <Text style={[styles.sheetRowName, active && styles.sheetRowNameActive]} numberOfLines={1}>
                   {v.name}
                 </Text>
                 <Text style={styles.sheetRowCity} numberOfLines={1}>
                   {v.city}
                 </Text>
               </View>
-              <Text style={styles.sheetClose}>{countAt(v.id)}</Text>
+              <View style={[styles.sheetCountPill, active && styles.sheetCountPillActive]}>
+                <Text style={[styles.sheetCount, active && styles.sheetCountActive]}>{countAt(v.id)}</Text>
+              </View>
             </Pressable>
           );
         })}
@@ -149,52 +161,108 @@ const styles = StyleSheet.create({
 
   combo: {
     backgroundColor: COMBO_STOCK,
+    borderBottomWidth: 5,
+    borderBottomColor: deepOf(COMBO_STOCK),
     paddingHorizontal: space.s3,
-    paddingVertical: space.s3 - 2,
-    gap: space.s1,
+    paddingVertical: space.s3,
+    gap: space.s2,
     alignItems: 'flex-start',
   },
-  comboTop: { flexDirection: 'row', alignItems: 'flex-start', columnGap: space.s2 + 4, alignSelf: 'stretch' },
-  comboIdentity: { flex: 1, minWidth: 0, alignItems: 'flex-start' },
-  comboName: { fontFamily: fonts.text, fontSize: 22, lineHeight: 27, color: ticket.ink },
+  comboTop: { flexDirection: 'row', alignItems: 'flex-start', columnGap: space.s12, alignSelf: 'stretch' },
+  comboIdentity: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 2 },
+  comboName: { fontFamily: fonts.textBold, fontSize: 21, lineHeight: 26, color: ticket.ink },
   comboLine: { fontFamily: fonts.latinText, fontSize: 13.5, lineHeight: 19, color: ticket.ink2 },
+  comboParts: {
+    alignSelf: 'stretch',
+    paddingTop: space.s2,
+    borderTopWidth: border.hairline,
+    borderTopColor: colors.borderOnPlate,
+    gap: 2,
+    alignItems: 'flex-start',
+  },
   comboFigureCol: { alignItems: 'flex-end', flexShrink: 0 },
   comboFigure: {
     fontFamily: fonts.display,
-    fontSize: 44,
-    lineHeight: 46,
+    fontSize: 42,
+    lineHeight: 44,
     color: ticket.ink,
     writingDirection: 'ltr',
     fontVariant: ['tabular-nums', 'lining-nums'],
   },
-  comboVerdict: { fontFamily: fonts.display, fontSize: 14, lineHeight: 19, color: ticket.ink, marginTop: space.s1 },
+  comboVerdict: { fontFamily: fonts.display, fontSize: 15, lineHeight: 20, color: ticket.ink },
 
-  sheet: { alignSelf: 'stretch', borderWidth: 1, borderColor: ticket.muted, backgroundColor: ticket.ground2 },
+  sheet: {
+    alignSelf: 'stretch',
+    borderWidth: border.hairline,
+    borderColor: ticket.onGround,
+    backgroundColor: ticket.ground2,
+  },
   sheetHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: space.s3,
-    paddingVertical: space.s2 + 2,
-    borderBottomWidth: 1,
+    paddingVertical: space.s12,
+    borderBottomWidth: border.hairline,
     borderBottomColor: ticket.rule,
+    backgroundColor: ticket.ground3,
   },
-  sheetTitle: { fontFamily: fonts.display, fontSize: 17, lineHeight: 22, color: ticket.onGround },
-  sheetClose: { fontFamily: fonts.latinText, fontSize: 14, color: ticket.onGround2 },
+  sheetTitle: { fontFamily: fonts.display, fontSize: 18, lineHeight: 22, color: ticket.onGround },
+  sheetCloseAction: {
+    fontFamily: fonts.textMedium,
+    fontSize: 14,
+    color: ticket.onGround,
+    textDecorationLine: 'underline',
+  },
   sheetList: { maxHeight: 300 },
   sheetRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.s2,
-    minHeight: 48,
+    minHeight: 50,
     paddingHorizontal: space.s3,
     paddingVertical: space.s2,
-    borderBottomWidth: 1,
+    borderBottomWidth: border.hairline,
     borderBottomColor: ticket.rule,
   },
+  sheetRowLast: { borderBottomWidth: 0 },
+  sheetRowActive: {
+    backgroundColor: ticket.ground,
+    ...(Platform.OS === 'web'
+      ? {
+          borderRightWidth: border.marker,
+          borderRightColor: colors.surfaceAccent,
+          paddingRight: space.s3 - border.marker,
+        }
+      : {
+          borderStartWidth: border.marker,
+          borderStartColor: colors.surfaceAccent,
+          paddingStart: space.s3 - border.marker,
+        }),
+  },
   sheetRowPressed: { backgroundColor: ticket.ground3 },
-  sheetRowMeta: { flex: 1, minWidth: 0, alignItems: 'flex-start' },
-  sheetRowName: { fontFamily: fonts.latinText, fontSize: 15, color: ticket.onGround },
+  sheetRowMeta: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 1 },
+  sheetRowName: { fontFamily: fonts.textMedium, fontSize: 15, lineHeight: 20, color: ticket.onGround },
+  sheetRowNameActive: { fontFamily: fonts.textBold },
   sheetRowCity: { fontFamily: fonts.latinText, fontSize: 12.5, lineHeight: 16, color: ticket.muted },
+  sheetCountPill: {
+    paddingHorizontal: space.s2,
+    paddingVertical: 2,
+    backgroundColor: ticket.ground3,
+    borderWidth: border.hairline,
+    borderColor: ticket.rule,
+  },
+  sheetCountPillActive: {
+    backgroundColor: colors.surfaceAccent,
+    borderColor: colors.surfaceAccent,
+  },
+  sheetCount: {
+    fontFamily: fonts.textMedium,
+    fontSize: 13,
+    lineHeight: 18,
+    color: ticket.onGround2,
+    fontVariant: ['tabular-nums', 'lining-nums'],
+  },
+  sheetCountActive: { color: ticket.ink },
 });

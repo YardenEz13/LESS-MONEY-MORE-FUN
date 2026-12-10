@@ -25,26 +25,25 @@ function toneFor(gate: Gate): GateTone {
  * own fill: `cardYellow` is a 1.7:1 text colour and no size fixes that. Each
  * tone names the darkest member of its family that still reads as that family.
  */
-const VERDICT_INK: Record<GateTone, string> = {
-  met: colors.surfacePrimary,
-  action: colors.cardYellowDeep,
-  note: colors.textMuted,
-  blocked: colors.cardRedText,
+const VERDICT_CHIP: Record<GateTone, { bg: string; border: string; fg: string }> = {
+  met: { bg: colors.surfaceMetTint, border: ticket.good, fg: ticket.good },
+  action: { bg: colors.surfaceActionTint, border: ticket.gold, fg: ticket.gold },
+  note: { bg: ticket.ground2, border: ticket.rule, fg: ticket.onGround2 },
+  blocked: { bg: colors.surfaceBlockedTint, border: colors.cardRedText, fg: colors.cardRedText },
 };
 
 /**
  * The expanded form on the detail screen: one row per gate, ordered so the
  * thing standing between you and the discount is the first thing you read.
  *
- * The marker is a round mark, the shape the roll's holes have; the glyph stays on
- * it because colour is the fast channel, not the only one — roughly one reader in
- * twelve cannot separate the marigold from the grey.
+ * The marker is a round mark, the shape the roll's holes have; the verdict tag
+ * carries the ruling in words so meaning never relies on colour alone.
  */
 export function GateList({ gates }: { gates: readonly Gate[] }) {
   if (gates.length === 0) {
     return (
-      <View style={[styles.row, { backgroundColor: colors.surfacePrimary, borderBottomWidth: 0 }]}>
-        <Text style={[type.body, { color: colors.textInverse }]}>
+      <View style={[styles.row, styles.noGatesRow]}>
+        <Text style={[type.bodyStrong, { color: colors.textInverse }]}>
           התקנון לא מציב תנאים נוספים על ההטבה הזו.
         </Text>
       </View>
@@ -52,21 +51,24 @@ export function GateList({ gates }: { gates: readonly Gate[] }) {
   }
 
   return (
-    <View>
+    <View style={styles.list}>
       {gates.map((gate, index) => {
         const key = toneFor(gate);
         const tone = gateTone[key];
+        const chip = VERDICT_CHIP[key];
         return (
-          <View key={gate.code} style={styles.row}>
+          <View key={gate.code} style={[styles.row, index === gates.length - 1 && styles.rowLast]}>
             <View style={[styles.marker, { backgroundColor: tone.bg, borderColor: tone.border }]}>
               <Text style={[styles.markerNumber, { color: tone.fg }]}>{index + 1}</Text>
             </View>
             <View style={styles.rowText}>
-              <Text style={type.bodyStrong}>{gate.label}</Text>
-              <Text style={type.small}>{gate.detail}</Text>
-              {/* The ruling, in the ruling's colour. `note` is grey by design:
-                  "worth knowing" is not a verdict and should not look like one. */}
-              <Text style={[styles.verdict, { color: VERDICT_INK[key] }]}>{gateVerdict[key]}</Text>
+              <View style={styles.rowHead}>
+                <Text style={[type.bodyStrong, styles.rowLabel]}>{gate.label}</Text>
+                <View style={[styles.verdictTag, { backgroundColor: chip.bg, borderColor: chip.border }]}>
+                  <Text style={[styles.verdictText, { color: chip.fg }]}>{gateVerdict[key]}</Text>
+                </View>
+              </View>
+              <Text style={[type.small, styles.rowDetail]}>{gate.detail}</Text>
             </View>
           </View>
         );
@@ -96,27 +98,59 @@ export function gateSummary(gates: readonly Gate[]): string {
 }
 
 const styles = StyleSheet.create({
+  list: {
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: ticket.rule,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: space.s3 - 4,
-    paddingVertical: space.s3 - 4,
+    gap: space.s12,
+    paddingVertical: space.s12,
     paddingHorizontal: space.s3,
     borderBottomWidth: 1,
     borderBottomColor: ticket.rule,
   },
+  rowLast: { borderBottomWidth: 0 },
+  noGatesRow: {
+    backgroundColor: colors.surfacePrimary,
+    borderBottomWidth: 0,
+    paddingVertical: space.s3,
+  },
   /* A round mark, the same shape as the holes on the roll's tickets. */
   marker: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     borderWidth: 1,
     borderBottomWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: 1,
+    flexShrink: 0,
   },
-  markerNumber: { fontFamily: fonts.display, fontSize: 24, lineHeight: 28 },
-  verdict: { ...type.micro, marginTop: 3 },
+  markerNumber: { fontFamily: fonts.display, fontSize: 21, lineHeight: 24 },
   /* flex-start so a number-only label ("₪300+") aligns with a Hebrew one — see ui.tsx. */
-  rowText: { flex: 1, gap: 2, alignItems: 'flex-start' },
+  rowText: { flex: 1, minWidth: 0, gap: 4, alignItems: 'flex-start' },
+  rowHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    alignSelf: 'stretch',
+    gap: space.s2,
+  },
+  rowLabel: { flexShrink: 1 },
+  rowDetail: { color: ticket.onGround2 },
+  verdictTag: {
+    paddingHorizontal: space.s2,
+    paddingVertical: 2,
+    borderWidth: 1,
+    flexShrink: 0,
+  },
+  verdictText: {
+    fontFamily: fonts.textMedium,
+    fontSize: 12,
+    lineHeight: 16,
+  },
 });

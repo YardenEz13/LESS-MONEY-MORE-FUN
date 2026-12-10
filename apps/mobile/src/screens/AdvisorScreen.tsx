@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -10,7 +10,8 @@ import type { Evaluation, UserProfile } from '@sbr/core';
 import { Ticket, stockFor } from '../components/Ticket';
 import { GhostButton, Panel, PrimaryButton, ScreenHeader, Section, Text } from '../components/ui';
 import { askAdvisor, isAdvisorConfigured, type AdvisorAnswer } from '../services/advisor';
-import { colors, space, ticket, type } from '../theme';
+import { ownedProgramIds } from '../services/catalog';
+import { border, colors, deepOf, space, ticket, type, webInputReset } from '../theme';
 
 const EXAMPLES = [
   'איפה הכי משתלם לתדלק?',
@@ -33,11 +34,13 @@ interface Props {
  */
 export function AdvisorScreen({ profile, onSelect, onBack }: Props) {
   const [question, setQuestion] = useState('');
+  const [focused, setFocused] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AdvisorAnswer | null>(null);
 
   const configured = isAdvisorConfigured();
+  const owned = useMemo(() => ownedProgramIds(profile.program_ids), [profile.program_ids]);
 
   const ask = async (text: string) => {
     const trimmed = text.trim();
@@ -57,17 +60,28 @@ export function AdvisorScreen({ profile, onSelect, onBack }: Props) {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <ScreenHeader eyebrow="שאל אותי" title="מה משתלם עכשיו" onBack={onBack} />
 
         <View style={styles.ask}>
           <TextInput
             value={question}
             onChangeText={setQuestion}
-            editable={!pending}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            editable={configured && !pending}
             placeholder="למשל: איפה הכי משתלם לתדלק?"
-            placeholderTextColor={colors.textDisabled}
-            style={styles.input}
+            placeholderTextColor={colors.textMuted}
+            style={[
+              styles.input,
+              !configured && styles.inputDisabled,
+              focused && configured && styles.inputFocused,
+              webInputReset,
+            ]}
             multiline
             textAlign="right"
             onSubmitEditing={() => void ask(question)}
@@ -82,30 +96,37 @@ export function AdvisorScreen({ profile, onSelect, onBack }: Props) {
 
         {!configured && (
           <Panel>
+            <Text style={type.displaySmall}>העוזר החכם כבוי בגרסה זו</Text>
             <Text style={type.small}>
-              העוזר כבוי — לא הוגדר שרת ולא מפתח. הגדירו EXPO_PUBLIC_ADVISOR_URL (מומלץ) או
-              EXPO_PUBLIC_GEMINI_API_KEY והפעילו מחדש.
+              אין שרת עוזר מוגדר בחבילה הזו, כדי לא לכלול מפתחות API באפליקציה. כל שאר המסכים
+              והחיפוש בקטלוג עובדים כרגיל ובאופן מקומי.
+            </Text>
+            <Text selectable style={styles.configNote}>
+              EXPO_PUBLIC_ADVISOR_URL · EXPO_PUBLIC_GEMINI_API_KEY
             </Text>
           </Panel>
         )}
 
         {configured && !result && !pending && (
-          <View style={styles.examples}>
-            {EXAMPLES.map((example) => (
-              <GhostButton key={example} label={example} onPress={() => void ask(example)} />
-            ))}
-          </View>
+          <Section eyebrow="דוגמאות לשאלות">
+            <View style={styles.examples}>
+              {EXAMPLES.map((example) => (
+                <GhostButton key={example} label={example} onPress={() => void ask(example)} />
+              ))}
+            </View>
+          </Section>
         )}
 
         {pending && (
           <View style={styles.pending}>
-            <ActivityIndicator color={colors.surfacePrimary} />
+            <ActivityIndicator color={ticket.good} />
+            <Text style={type.caption}>מחפש בין ההטבות שלך…</Text>
           </View>
         )}
 
         {error && (
-          <Panel>
-            <Text style={type.small}>{error}</Text>
+          <Panel style={styles.errorPanel}>
+            <Text style={[type.small, styles.errorText]}>{error}</Text>
           </Panel>
         )}
 
@@ -121,7 +142,7 @@ export function AdvisorScreen({ profile, onSelect, onBack }: Props) {
                 <Ticket
                   evaluation={result.best}
                   size="big"
-                  stock={stockFor(result.best.benefit.program_id, profile.program_ids)}
+                  stock={stockFor(result.best.benefit.program_id, owned)}
                   onPress={onSelect}
                 />
               </Section>
@@ -132,7 +153,7 @@ export function AdvisorScreen({ profile, onSelect, onBack }: Props) {
                 <Ticket
                   evaluation={result.runnerUp}
                   size="mid"
-                  stock={stockFor(result.runnerUp.benefit.program_id, profile.program_ids)}
+                  stock={stockFor(result.runnerUp.benefit.program_id, owned)}
                   onPress={onSelect}
                 />
               </Section>
@@ -155,16 +176,44 @@ const styles = StyleSheet.create({
   ask: { paddingHorizontal: space.s3, gap: space.s2 },
   input: {
     ...type.body,
-    borderWidth: 1,
-    borderColor: ticket.muted,
+    backgroundColor: ticket.ground2,
+    borderWidth: border.hairline,
+    borderColor: ticket.rule,
     paddingHorizontal: space.s3,
-    paddingVertical: space.s3 - 4,
-    minHeight: 56,
+    paddingVertical: space.s12,
+    minHeight: 76,
+    textAlignVertical: 'top',
+    writingDirection: 'rtl',
+  },
+  inputFocused: {
+    backgroundColor: ticket.ground,
+    borderColor: ticket.ink,
+  },
+  inputDisabled: {
+    backgroundColor: ticket.ground2,
+    borderColor: ticket.rule,
+    opacity: 0.65,
+  },
+  configNote: {
+    ...type.micro,
+    fontFamily: 'monospace',
+    color: ticket.onGround2,
+    backgroundColor: ticket.ground3,
+    paddingHorizontal: space.s2,
+    paddingVertical: space.s1,
+    writingDirection: 'ltr',
+    alignSelf: 'flex-start',
   },
   examples: { paddingHorizontal: space.s3, gap: space.s2, alignItems: 'flex-start' },
-  pending: { paddingVertical: space.s4, alignItems: 'center' },
+  pending: { paddingVertical: space.s4, alignItems: 'center', gap: space.s2 },
+  errorPanel: { backgroundColor: colors.surfaceBlockedTint },
+  errorText: { color: colors.cardRedText },
   /* The answer is the one bone ticket on the screen: ink on a stock, like a benefit. */
-  answer: { backgroundColor: colors.surfacePlate },
+  answer: {
+    backgroundColor: colors.surfacePlate,
+    borderBottomWidth: 5,
+    borderBottomColor: deepOf(colors.surfacePlate),
+  },
   answerText: { ...type.lead, color: colors.textInverse },
   caveat: { ...type.small, color: colors.textMutedInverse },
   footnote: { ...type.caption, marginHorizontal: space.s3 },

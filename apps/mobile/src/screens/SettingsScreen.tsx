@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import type { UserProfile } from '@sbr/core';
-import { GhostButton, ListRow, Panel, ScreenHeader, Section, Text } from '../components/ui';
+import { Crest } from '../components/Kit';
+import { GhostButton, ListRow, Panel, ScreenHeader, Section, Text, Toggle } from '../components/ui';
 import { programsById, venues } from '../services/catalog';
 import { WATCH_PRIVACY } from '../services/watchCopy';
 import { handleVenueEnter, lastGeoEvent, type LastGeoEvent } from '../services/geofencing';
-import { colors, space, ticket, type } from '../theme';
+import { border, fonts, space, ticket, type } from '../theme';
 
 interface Props {
   profile: UserProfile;
@@ -47,22 +48,34 @@ export function SettingsScreen({
   onBack,
 }: Props) {
   const [simulated, setSimulated] = useState<string | null>(null);
+  const [venuesOpen, setVenuesOpen] = useState(false);
   const [last, setLast] = useState<LastGeoEvent | null>(null);
   useEffect(() => {
     void lastGeoEvent().then(setLast);
   }, [simulated]);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
       <ScreenHeader title="הגדרות" onBack={onBack} />
 
       <Section eyebrow="המועדונים שלי">
         <Panel>
-          <Text style={type.body}>
-            {profile.program_ids.length === 0
-              ? 'לא סומן אף מועדון.'
-              : profile.program_ids.map((id) => programsById.get(id)?.name ?? id).join(' · ')}
-          </Text>
+          {profile.program_ids.length === 0 ? (
+            <Text style={type.body}>לא סומן אף מועדון.</Text>
+          ) : (
+            <View style={styles.clubChips}>
+              {profile.program_ids.map((id) => (
+                <View key={id} style={styles.clubChip}>
+                  <Crest programId={id} size={20} />
+                  <Text style={styles.clubChipLabel}>{programsById.get(id)?.name ?? id}</Text>
+                </View>
+              ))}
+            </View>
+          )}
           <GhostButton label="ערוך רשימה" onPress={onEditPrograms} />
         </Panel>
       </Section>
@@ -94,10 +107,9 @@ export function SettingsScreen({
               <Text style={type.bodyStrong}>התראות מיקום</Text>
               <Text style={type.caption}>{geofenceStatus}</Text>
             </View>
-            <Switch
+            <Toggle
               accessibilityLabel="התראות מיקום"
               value={profile.notifications_enabled}
-              trackColor={{ true: colors.surfacePrimary, false: ticket.rule }}
               onValueChange={(value) => onChange({ ...profile, notifications_enabled: value })}
             />
           </View>
@@ -130,23 +142,29 @@ export function SettingsScreen({
           <Text style={type.small}>
             הרצת זרימת ההתראה בלי לנסוע לקניון. עוברת דרך אותו קוד החלטה — שהייה, צינון, שעות שקט.
           </Text>
+          <GhostButton
+            label={venuesOpen ? 'הסתר רשימת קניונים' : `בחר קניון לבדיקה · ${venues.length}`}
+            onPress={() => setVenuesOpen((open) => !open)}
+          />
         </Panel>
-        <View>
-          {venues.map((venue) => (
-            <ListRow
-              key={venue.id}
-              accessibilityRole="button"
-              accessibilityLabel={`הרצת בדיקה: ${venue.name}, ${venue.city}`}
-              onPress={async () => {
-                await handleVenueEnter(venue.id);
-                setSimulated(venue.name);
-              }}
-            >
-              <Text style={[type.body, styles.venueName]}>{venue.name}</Text>
-              <Text style={type.caption}>{venue.city}</Text>
-            </ListRow>
-          ))}
-        </View>
+        {venuesOpen && (
+          <View style={styles.venueList}>
+            {venues.map((venue) => (
+              <ListRow
+                key={venue.id}
+                accessibilityRole="button"
+                accessibilityLabel={`הרצת בדיקה: ${venue.name}, ${venue.city}`}
+                onPress={async () => {
+                  await handleVenueEnter(venue.id);
+                  setSimulated(venue.name);
+                }}
+              >
+                <Text style={[type.body, styles.venueName]}>{venue.name}</Text>
+                <Text style={type.caption}>{venue.city}</Text>
+              </ListRow>
+            ))}
+          </View>
+        )}
         {simulated && (
           <Panel style={styles.hint}>
             <Text style={type.small}>
@@ -182,6 +200,27 @@ export function SettingsScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: ticket.ground },
   content: { paddingBottom: space.s6, gap: space.s3 },
+  clubChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.s2,
+    alignSelf: 'stretch',
+  },
+  clubChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s1 + 2,
+    paddingHorizontal: space.s2,
+    paddingVertical: space.s1,
+    backgroundColor: ticket.ground,
+    borderWidth: border.hairline,
+    borderColor: ticket.rule,
+  },
+  clubChipLabel: { fontFamily: fonts.textMedium, fontSize: 13.5, lineHeight: 18, color: ticket.onGround },
+  venueList: {
+    borderTopWidth: border.hairline,
+    borderColor: ticket.rule,
+  },
   /* Monospace and selectable: this exists to be copied out of the app, and a
      benefit id in the body face is a line nobody can transcribe correctly. */
   command: {

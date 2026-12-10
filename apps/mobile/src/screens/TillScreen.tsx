@@ -1,10 +1,10 @@
 import React from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { displayMerchantName, formatValue, ticketFace, type Evaluation } from '@sbr/core';
-import { Crest } from '../components/Kit';
+import { Crest, Seam } from '../components/Kit';
 import { PrimaryButton, Text } from '../components/ui';
 import { programNames } from '../services/catalog';
-import { deepOf, fonts, space, stock as stocks, ticket } from '../theme';
+import { deepOf, fonts, space, stock as stocks, ticket, type } from '../theme';
 
 interface Props {
   evaluation: Evaluation;
@@ -17,27 +17,32 @@ interface Props {
 /**
  * Till mode: the benefit and nothing else, held up to the cashier.
  *
- * The whole screen is the ticket's stock, the name is set large and the figure is
- * bigger than the screen wants, cropped by its own box. The verdict word sits on
- * an ink strip at the foot, with the one action that belongs at a till.
+ * The whole screen is the ticket's stock, the name scales to fit without clipping,
+ * the figure and its unit dominate the center, and a crisp paper card carries the
+ * exact offer terms for the cashier. The verdict sits on an ink strip at the foot.
  */
 export function TillScreen({ evaluation, stock, onClose, onRedeemed }: Props) {
   const { width } = useWindowDimensions();
-  const { benefit } = evaluation;
-  const { figure } = formatValue(benefit);
+  const { benefit, actionsRequired } = evaluation;
+  const { figure, unit } = formatValue(benefit);
   const face = ticketFace(evaluation);
   const name = displayMerchantName(benefit.merchant_name);
   const club = programNames[benefit.program_id] ?? benefit.program_id;
-  // "עד 15%" is longer than "62%", so the figure steps down with its length.
-  const figureSize = Math.round(width * 0.56 * Math.min(1, 3.5 / [...figure].length));
+  // Scale headline and figure cleanly to fit without clipping Hebrew descenders or digits.
+  const nameSize = name.length > 24 ? 36 : name.length > 15 ? 44 : 52;
+  const figureSize = Math.round(Math.min(width * 0.44, 176) * Math.min(1, 3.5 / [...figure].length));
+  const figureRtl = /^[֐-׿]/.test(figure);
   const live = face.state !== 'blocked';
+  const fill = live ? stock : ticket.dead;
 
   return (
-    <View style={[styles.screen, { backgroundColor: live ? stock : ticket.dead }]}>
+    <View style={[styles.screen, { backgroundColor: fill }]}>
       <View style={styles.top}>
         <View style={styles.club}>
           <Crest programId={benefit.program_id} size={24} />
-          <Text style={styles.clubName}>{club}</Text>
+          <Text style={styles.clubName} numberOfLines={1}>
+            {club}
+          </Text>
         </View>
         <Pressable
           accessibilityRole="button"
@@ -45,7 +50,7 @@ export function TillScreen({ evaluation, stock, onClose, onRedeemed }: Props) {
           onPress={onClose}
           style={({ pressed }) => [
             styles.close,
-            { borderBottomColor: deepOf(live ? stock : ticket.dead) },
+            { borderBottomColor: deepOf(fill) },
             pressed && styles.pressedDown,
           ]}
         >
@@ -55,25 +60,51 @@ export function TillScreen({ evaluation, stock, onClose, onRedeemed }: Props) {
 
       <View style={styles.head}>
         <Text style={styles.kicker}>הראו בקופה</Text>
-        <Text style={styles.name} numberOfLines={2}>
+        <Text
+          style={[styles.name, { fontSize: nameSize, lineHeight: Math.round(nameSize * 1.12) }]}
+          numberOfLines={2}
+        >
           {name}
         </Text>
-        <Text style={styles.kicker}>{face.stamp ? `${face.stamp} · ` : ''}{face.verdict}</Text>
       </View>
 
-      <View style={styles.figureBox}>
-        <Text
-          style={[
-            styles.figure,
-            { fontSize: figureSize, lineHeight: figureSize, top: -figureSize * 0.12, width: figureSize * 4 },
-          ]}
-        >
-          {figure}
-        </Text>
+      <View style={styles.body}>
+        <View style={styles.figureBlock}>
+          <Text
+            style={[
+              styles.figure,
+              {
+                fontSize: figureSize,
+                lineHeight: Math.round(figureSize * 1.02),
+                writingDirection: figureRtl ? 'rtl' : 'ltr',
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {figure}
+          </Text>
+          <Text style={styles.unit}>{unit}</Text>
+        </View>
+
+        <View style={[styles.termsCard, { borderBottomColor: deepOf(fill) }]}>
+          <Seam color={fill} />
+          <Text style={styles.termsLabel}>פירוט ההטבה</Text>
+          <Text style={styles.termsText} numberOfLines={4}>
+            {benefit.conditions.raw_text_summary}
+          </Text>
+          {actionsRequired.length > 0 && (
+            <Text style={styles.termsStep}>
+              להכין מראש: {actionsRequired.map((g) => g.label).join(' · ')}
+            </Text>
+          )}
+        </View>
       </View>
 
       <View style={styles.strip}>
-        <Text style={styles.stripVerdict}>{face.verdict}</Text>
+        <Text style={[styles.stripVerdict, !live && styles.stripVerdictBlocked]} numberOfLines={2}>
+          {face.stamp ? `${face.stamp} · ` : ''}
+          {face.verdict}
+        </Text>
         {live && (
           <View style={styles.stripAction}>
             <PrimaryButton label="מימשתי" onPress={onRedeemed} />
@@ -90,11 +121,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: space.s2,
     paddingHorizontal: space.s3,
     paddingTop: space.s3,
   },
-  club: { flexDirection: 'row', alignItems: 'center', columnGap: space.s2 },
-  clubName: { fontFamily: fonts.latinText, fontSize: 15, lineHeight: 22, color: ticket.ink },
+  club: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', columnGap: space.s2 },
+  clubName: { flexShrink: 1, fontFamily: fonts.textMedium, fontSize: 15, lineHeight: 22, color: ticket.ink },
   close: {
     width: 44,
     height: 44,
@@ -102,32 +134,50 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: ticket.ground,
     borderBottomWidth: 4,
+    flexShrink: 0,
   },
-  pressedDown: { transform: [{ translateY: 3 }] },
-  closeMark: { fontFamily: fonts.display, fontSize: 30, lineHeight: 34, color: ticket.ink },
-  head: { paddingHorizontal: space.s3, paddingTop: space.s4, alignItems: 'flex-start', gap: 2 },
-  kicker: { fontFamily: fonts.latinText, fontSize: 15, lineHeight: 22, color: ticket.ink2 },
-  name: { fontFamily: fonts.display, fontSize: 64, lineHeight: 64, color: ticket.ink },
-  figureBox: { flex: 1, overflow: 'hidden' },
-  /* Absolute so the box crops it: the figure is meant to be bigger than the room. */
+  pressedDown: { transform: [{ translateY: 2 }] },
+  closeMark: { fontFamily: fonts.textBold, fontSize: 24, lineHeight: 26, color: ticket.ink },
+  head: { paddingHorizontal: space.s3, paddingTop: space.s3 + 4, alignItems: 'flex-start', gap: space.s1 },
+  kicker: { fontFamily: fonts.textMedium, fontSize: 14, lineHeight: 20, color: ticket.ink2 },
+  name: { fontFamily: fonts.display, color: ticket.ink },
+  body: {
+    flex: 1,
+    justifyContent: 'space-between',
+    paddingHorizontal: space.s3,
+    paddingTop: space.s3,
+    paddingBottom: space.s4,
+    gap: space.s3,
+  },
+  figureBlock: { alignItems: 'flex-start', gap: 2 },
   figure: {
-    position: 'absolute',
-    left: -8,
     fontFamily: fonts.display,
     color: ticket.ink,
-    writingDirection: 'ltr',
     fontVariant: ['tabular-nums', 'lining-nums'],
   },
+  unit: { fontFamily: fonts.textBold, fontSize: 22, lineHeight: 28, color: ticket.ink2 },
+  termsCard: {
+    backgroundColor: ticket.ground,
+    paddingHorizontal: space.s3,
+    paddingTop: space.s3,
+    paddingBottom: space.s3,
+    gap: space.s1 + 2,
+    alignItems: 'flex-start',
+    borderBottomWidth: 5,
+  },
+  termsLabel: { ...type.micro, color: ticket.muted, fontFamily: fonts.textMedium },
+  termsText: { ...type.bodyStrong, color: ticket.ink },
+  termsStep: { ...type.small, color: ticket.gold, fontFamily: fonts.textMedium },
   strip: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     columnGap: space.s3,
     backgroundColor: ticket.ink,
-    paddingStart: space.s3,
-    paddingEnd: space.s3 - 4,
+    paddingHorizontal: space.s3,
     paddingVertical: space.s2 + 4,
   },
-  stripVerdict: { flex: 1, fontFamily: fonts.display, fontSize: 36, lineHeight: 40, color: stocks.mint },
-  stripAction: { width: 130 },
+  stripVerdict: { flex: 1, fontFamily: fonts.display, fontSize: 30, lineHeight: 34, color: stocks.mint },
+  stripVerdictBlocked: { color: stocks.coral },
+  stripAction: { width: 132 },
 });

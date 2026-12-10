@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { GhostButton, ListRow, Panel, ScreenHeader, Section, Text } from '../components/ui';
 import { clearEvents, computeKpis, loadEvents, type Kpis } from '../state/events';
-import { colors, space, ticket, type } from '../theme';
+import { border, colors, deepOf, space, ticket, type } from '../theme';
 
 const TARGET = 0.3;
 
@@ -26,12 +26,18 @@ export function StatsScreen({ onBack }: { onBack: () => void }) {
   const met = (ratio ?? 0) >= TARGET;
   const fill = Math.max(0, Math.min(1, ratio ?? 0));
 
+  const heroFill = met ? colors.surfacePrimary : ratio == null ? colors.surfacePlate : ticket.stocks[0];
+
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
       <ScreenHeader eyebrow="30 ימי בדיקה" title="האם זה עובד" onBack={onBack} />
 
       {/* The KPI is a figure that matters, so it is a bone ticket of its own. */}
-      <Panel style={{ backgroundColor: met ? colors.surfacePrimary : ratio == null ? colors.surfacePlate : ticket.stocks[0] }}>
+      <Panel style={{ backgroundColor: heroFill, borderBottomWidth: 5, borderBottomColor: deepOf(heroFill) }}>
         <Text style={styles.heroLabel}>יחס השפעה על החלטה</Text>
         {/* A 58px em-dash reads as a broken element, not as "no data". Say it. */}
         {ratio == null ? (
@@ -43,7 +49,7 @@ export function StatsScreen({ onBack }: { onBack: () => void }) {
             either direction — `start`/`left` offsets do not survive RTL on web. */}
         <View style={styles.track}>
           <View style={[styles.fill, { width: `${fill * 100}%` }]} />
-          <View style={styles.targetRow} pointerEvents="none">
+          <View style={styles.targetRow}>
             <View style={{ width: `${TARGET * 100}%` }} />
             <View style={styles.target} />
           </View>
@@ -65,7 +71,7 @@ export function StatsScreen({ onBack }: { onBack: () => void }) {
       </Panel>
 
       <Section eyebrow="ספירה גולמית">
-        <View>
+        <View style={styles.table}>
           <Row label="התראות שנשלחו" value={kpis?.notificationsSent ?? 0} />
           <Row label="התראות שנפתחו" value={kpis?.notificationsOpened ?? 0} />
           <Row label="מימושים שדווחו" value={kpis?.redeemed ?? 0} />
@@ -73,8 +79,8 @@ export function StatsScreen({ onBack }: { onBack: () => void }) {
           <Row label="שיתופים ללא התאמה" value={kpis?.shareUnmatched ?? 0} />
         </View>
         <Text style={styles.note}>
-          ״שיתופים ללא התאמה״ גבוה פירושו שחסרים דומיינים ב-merchants.json — התיקון הזול ביותר
-          שאפשר לעשות לאפליקציה הזו.
+          ״שיתופים ללא התאמה״ גבוה פירושו שחסרים דומיינים בקובץ בתי העסק — התיקון הזול ביותר
+          לשיפור הזיהוי.
         </Text>
       </Section>
 
@@ -118,7 +124,13 @@ const styles = StyleSheet.create({
   },
   fill: { backgroundColor: ticket.ground },
   /* The target sits on the bar itself — a percentage without its bar is just a number. */
-  targetRow: { ...StyleSheet.absoluteFillObject, top: -3, bottom: -3, flexDirection: 'row' },
+  targetRow: {
+    ...StyleSheet.absoluteFillObject,
+    top: -3,
+    bottom: -3,
+    flexDirection: 'row',
+    pointerEvents: 'none',
+  },
   target: { width: 3, backgroundColor: ticket.punch },
   trackLabels: {
     flexDirection: 'row',
@@ -126,6 +138,7 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     marginTop: space.s1,
   },
+  table: { borderTopWidth: border.hairline, borderColor: ticket.rule },
   rowLabel: { flex: 1 },
   rowValue: type.tableValue,
   note: { ...type.caption, marginHorizontal: space.s3 },

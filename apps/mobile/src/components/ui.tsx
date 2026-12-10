@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -10,7 +10,19 @@ import {
 } from 'react-native';
 import { latinRuns } from '@sbr/core';
 import { Crest, Seam } from './Kit';
-import { border, colors, deepOf, fonts, latinFace, radius, space, ticket, type, useCompact } from '../theme';
+import {
+  border,
+  colors,
+  deepOf,
+  fonts,
+  latinFace,
+  radius,
+  space,
+  ticket,
+  type,
+  useCompact,
+  webInputReset,
+} from '../theme';
 
 /**
  * A note that applies to every control in the app, not just the ones here:
@@ -133,7 +145,7 @@ export function ScreenHeader({
           accessibilityRole="button"
           accessibilityLabel="חזרה"
           hitSlop={12}
-          style={styles.back}
+          style={({ pressed }) => [styles.back, pressed && styles.backPressed]}
         >
           <Text style={styles.backGlyph}>›</Text>
           <Text style={styles.headerLine}>חזרה</Text>
@@ -184,7 +196,7 @@ export function PrimaryButton({
       style={({ pressed }) => [
         styles.primary,
         { backgroundColor: base, borderBottomColor: deepOf(base) },
-        pressed && styles.primaryPressed,
+        pressed && !disabled && styles.primaryPressed,
         disabled && styles.primaryDisabled,
       ]}
     >
@@ -198,19 +210,54 @@ export function GhostButton({
   label,
   onPress,
   style,
+  tone = 'default',
 }: {
   label: string;
   onPress: () => void;
   style?: ViewStyle;
+  tone?: 'default' | 'danger';
 }) {
+  const danger = tone === 'danger';
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.ghost, pressed && { backgroundColor: ticket.ground3 }, style]}
+      style={({ pressed }) => [
+        styles.ghost,
+        danger && styles.ghostDanger,
+        pressed && (danger ? styles.ghostDangerPressed : styles.ghostPressed),
+        style,
+      ]}
     >
-      <Text style={styles.ghostLabel}>{label}</Text>
+      <Text style={[styles.ghostLabel, danger && styles.ghostLabelDanger]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/**
+ * Flat 90° toggle switch matching the punch-ticket geometry — replaces the
+ * platform Switch whose circular thumb detaches in RTL on web.
+ */
+export function Toggle({
+  value,
+  onValueChange,
+  accessibilityLabel,
+}: {
+  value: boolean;
+  onValueChange: (next: boolean) => void;
+  accessibilityLabel: string;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={accessibilityLabel}
+      aria-checked={value}
+      onPress={() => onValueChange(!value)}
+      hitSlop={8}
+      style={[styles.toggleTrack, value && styles.toggleTrackOn]}
+    >
+      <View style={[styles.toggleThumb, value && styles.toggleThumbOn]} />
     </Pressable>
   );
 }
@@ -248,6 +295,7 @@ export function SearchField({
   placeholder,
   resultCount,
   tone = 'paper',
+  compact = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -256,17 +304,28 @@ export function SearchField({
   resultCount?: number;
   /** `ink` for the punch ticket's dark ground. */
   tone?: 'paper' | 'ink';
+  /** Omits outer horizontal padding when the parent already supplies the screen gutter. */
+  compact?: boolean;
 }) {
+  const [focused, setFocused] = useState(false);
   const ink = tone === 'ink';
   return (
-    <View style={styles.searchWrap}>
-      <View style={[styles.search, ink && styles.searchInk]}>
+    <View style={[styles.searchWrap, compact && styles.searchWrapCompact]}>
+      <View
+        style={[
+          styles.search,
+          ink && styles.searchInk,
+          focused && styles.searchFocused,
+        ]}
+      >
         <TextInput
           value={value}
           onChangeText={onChange}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           placeholder={placeholder}
-          placeholderTextColor={ink ? ticket.onGround2 : colors.textMuted}
-          style={[styles.searchInput, ink && styles.searchInputInk]}
+          placeholderTextColor={ink ? ticket.muted : colors.textMuted}
+          style={[styles.searchInput, ink && styles.searchInputInk, webInputReset]}
           accessibilityLabel={placeholder}
           autoCorrect={false}
           autoCapitalize="none"
@@ -278,7 +337,8 @@ export function SearchField({
             onPress={() => onChange('')}
             accessibilityRole="button"
             accessibilityLabel="נקה חיפוש"
-            style={styles.searchClear}
+            hitSlop={8}
+            style={({ pressed }) => [styles.searchClear, pressed && styles.searchClearPressed]}
           >
             <Text style={[styles.searchClearMark, ink && styles.searchMutedInk]}>×</Text>
           </Pressable>
@@ -436,26 +496,71 @@ const styles = StyleSheet.create({
     gap: space.s2,
     alignItems: 'flex-start',
   },
-  headerLine: { fontFamily: fonts.latinText, fontSize: 15, lineHeight: 22, color: ticket.onGround2 },
+  headerLine: { fontFamily: fonts.latinText, fontSize: 14.5, lineHeight: 20, color: ticket.onGround2 },
   titleCompact: { fontSize: 26, lineHeight: 30 },
   headerCrestRow: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
-  back: { flexDirection: 'row', alignItems: 'center', gap: space.s1 },
-  backGlyph: { fontSize: 22, lineHeight: 24, color: ticket.muted },
-  primary: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 5 },
+  back: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s1,
+    minHeight: 32,
+    paddingEnd: space.s2,
+  },
+  backPressed: { opacity: 0.65 },
+  backGlyph: { fontSize: 20, lineHeight: 22, color: ticket.onGround2 },
+  primary: {
+    flex: 1,
+    minHeight: 54,
+    paddingHorizontal: space.s3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderBottomWidth: 5,
+  },
   /* The block drops onto its overprint. */
   primaryPressed: { transform: [{ translateY: 3 }] },
   primaryDisabled: { backgroundColor: ticket.ground3, borderBottomColor: ticket.rule },
   primaryDisabledLabel: { color: colors.textDisabled },
   ghost: {
-    minHeight: 44,
+    minHeight: 42,
     paddingHorizontal: space.s3,
     alignSelf: 'flex-start',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
+    borderWidth: border.hairline,
+    borderColor: ticket.onGround,
+    backgroundColor: 'transparent',
+  },
+  ghostPressed: { backgroundColor: ticket.ground3 },
+  ghostDanger: { borderColor: colors.cardRedText },
+  ghostDangerPressed: { backgroundColor: colors.surfaceBlockedTint },
+  ghostLabel: { fontFamily: fonts.textMedium, fontSize: 14.5, lineHeight: 20, color: ticket.onGround },
+  ghostLabelDanger: { color: colors.cardRedText },
+  toggleTrack: {
+    width: 52,
+    height: 30,
+    borderWidth: border.hairline,
+    borderColor: ticket.onGround,
+    backgroundColor: ticket.ground3,
+    padding: 3,
+    justifyContent: 'center',
+    alignItems: 'flex-end',
+    flexShrink: 0,
+  },
+  toggleTrackOn: {
+    backgroundColor: colors.surfacePrimary,
+    alignItems: 'flex-start',
+  },
+  toggleThumb: {
+    width: 22,
+    height: 22,
+    backgroundColor: ticket.ground,
+    borderWidth: border.hairline,
     borderColor: ticket.onGround,
   },
-  ghostLabel: { fontFamily: fonts.latinText, fontSize: 15, lineHeight: 20, color: ticket.onGround },
+  toggleThumbOn: {
+    backgroundColor: ticket.ink,
+    borderColor: ticket.ink,
+  },
   section: { gap: space.s2 },
   sectionLabel: {
     ...type.displaySmall,
@@ -473,36 +578,49 @@ const styles = StyleSheet.create({
   listRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.s3 - 2,
+    gap: space.s12,
     minHeight: 48,
     paddingHorizontal: space.s3,
-    paddingVertical: space.s2,
+    paddingVertical: space.s12,
     borderBottomWidth: 1,
     borderBottomColor: ticket.rule,
   },
   listRowOn: { backgroundColor: ticket.ground2 },
   searchWrap: { paddingHorizontal: space.s3, paddingBottom: space.s2, gap: space.s1 },
-  /* Flat fill, 90 degrees, one hairline — the same three rules as every other
-     surface in the system. No focus glow: the caret already says where you are. */
+  searchWrapCompact: { paddingHorizontal: 0, paddingBottom: 0 },
+  /* Flat fill, 90 degrees, constant 1px hairline — border width never shifts on focus. */
   search: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surfaceRaised,
     borderWidth: border.hairline,
-    borderColor: colors.borderHairline,
+    borderColor: ticket.rule,
     borderRadius: radius.sharp,
-    paddingHorizontal: space.s3,
+    paddingStart: space.s12,
+    paddingEnd: space.s2,
+    minHeight: 40,
+  },
+  searchFocused: {
+    borderColor: ticket.ink,
+    backgroundColor: ticket.ground,
   },
   searchInput: {
     flex: 1,
     ...type.body,
-    paddingVertical: space.s2 + 2,
+    paddingVertical: space.s2,
     textAlign: 'right',
+    writingDirection: 'rtl',
   },
-  searchClear: { paddingHorizontal: space.s2, paddingVertical: space.s1 },
+  searchClear: {
+    minWidth: 32,
+    minHeight: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  searchClearPressed: { backgroundColor: ticket.ground3 },
   searchClearMark: { ...type.body, color: colors.textMuted, fontSize: 20, lineHeight: 22 },
   searchCount: { ...type.caption, paddingHorizontal: space.s1 },
-  searchInk: { backgroundColor: ticket.ground2, borderColor: ticket.muted },
+  searchInk: { backgroundColor: ticket.ground2, borderColor: ticket.rule },
   searchInputInk: { color: ticket.onGround },
   searchMutedInk: { color: ticket.onGround2 },
   filterRow: {
