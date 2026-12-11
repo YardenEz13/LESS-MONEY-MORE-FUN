@@ -2,6 +2,8 @@
 
 Written 2026-11-07. Paste this file as the first message of the cloud session, or have the session read it from the repo.
 
+> **Status on 2026-12-11.** This file is a record of 2026-11-07, not the current state; `README.md` and `docs/ARCHITECTURE.md` are. Since it was written, the light redesign, till mode and the logo kit are on main; the logo is wired into the app icon, adaptive icon, splash and favicon; manual punching (a punch lasts until local midnight) and the venue picker's live / not-now counts are built; the mall screen has real filters; body text moved to FL Eitan Round; and the price watchlist, automatic verification and expected-rate ranking landed (#7). The test counts below are out of date. Still true: `apps/mobile` sits outside the root workspace, and automatic location reminders are unproven on a real phone.
+
 ## What the project is
 
 Expo SDK 54 / React Native 0.81 mobile app, Hebrew and RTL. It shows which club and credit-card benefits a person already holds, which ones they can use right now, and reminds them near a shop. Monorepo: `packages/core` (rules engine), `packages/extraction` (catalog pipeline), `apps/mobile` (the app), `data/` (shipped catalog JSON), `scripts/` (collect, link check, publish).

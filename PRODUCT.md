@@ -24,8 +24,8 @@ Native Expo app in Hebrew, right to left, with a location reminder after a 3-min
 
 ## Capabilities and Constraints
 
-- Screens that must keep working: onboarding, home, benefit detail, share, settings, stats, advisor.
-- Advisor stays off unless its server is deployed. No AI key may ship in the app.
+- Screens that must keep working: onboarding, home, mall, benefit detail, till mode, share, price watchlist, settings, stats, advisor.
+- Advisor stays off unless its server is deployed. No AI key may ship in the app. One exception exists today: the personal `ios unsigned` sideload build is built with the advisor key when the repository secret is set (`.github/workflows/ios-unsigned.yml`).
 - iPhone install uses a free Apple ID, so the signature lasts 7 days. Android installs from an APK.
 - Automatic location reminders are not yet proven on a real phone.
 - Catalog facts come from public sources and carry a verification date. Older rows are shown as older, never renewed by hand.
@@ -34,7 +34,7 @@ Native Expo app in Hebrew, right to left, with a location reminder after a 3-min
 
 - Name in repo: less-money-more-fun. Final public Hebrew name is undecided.
 - Keep the Hebrew headline face EFT OffSet (`apps/mobile/assets`); confirm its licence covers website use before it ships on the web. Text is FL Eitan Round (Fontland free licence: embedding in apps and sites is allowed, offering the font files for download is not).
-- The football look is being replaced.
+- The football look has been replaced by the punch ticket (`apps/mobile/src/theme.ts`).
 
 ## Evidence on Hand
 

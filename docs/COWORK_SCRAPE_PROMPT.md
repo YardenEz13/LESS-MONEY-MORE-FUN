@@ -1,5 +1,7 @@
 # Collecting חבר and Max benefits with Claude Cowork
 
+> Note (2026-12-11): Max no longer needs this — `npm run collect:catalog` fetches its server-rendered offer pages from seeded URLs (`scripts/seeds/max.txt`). חבר still does.
+
 The fetch pipeline cannot reach these two, and the reasons are different:
 
 | Source | Why the scraper fails | What a browser fixes |
