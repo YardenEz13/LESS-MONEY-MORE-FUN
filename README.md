@@ -14,19 +14,47 @@ Built from [`docs/PRD.md`](docs/PRD.md). The design decisions live in
 
 | Path | What it is |
 |---|---|
-| `packages/core` | The condition engine — evaluation, ranking, geofence gating, share-URL resolution. Every other package calls into it. |
-| `packages/extraction` | Scraper → Claude extraction with a strict JSON schema → confidence gate → JSON store + review queue. |
-| `apps/mobile` | Expo app: onboarding, benefit list, condition detail, share result, settings, KPI readout. |
-| `data/` | Programs, merchants, venues, and a **synthetic** sample catalog. See `data/README.md`. |
+| `packages/core` | The condition engine — evaluation, ranking, geofence gating, share-URL resolution, verification verdicts, the price watch rules, mall filters and combos. Every other package calls into it. |
+| `packages/extraction` | Scraper → Gemini extraction with a strict JSON schema → confidence gate → JSON store + review queue, plus the automatic verifier (`verify:auto`). |
+| `apps/mobile` | Expo app: onboarding, the home roll, mall view, benefit detail, till mode, share result, price watchlist, advisor, settings, stats. |
+| `api/` | `advisor.ts`, the optional server that holds the advisor's Gemini key. |
+| `scripts/` | Collection, link checks, verification, publishing and shipping — one `npm run` script each (see the root `package.json`). |
+| `collected/` | Raw collected pages: `easy/` (easy.co.il lists) and `catalogs/` (official club catalogs). Extraction reads these. |
+| `data/` | Programs, merchants, venues, the shipped catalog `benefits.json`, and a **synthetic** sample catalog. See `data/README.md`. |
+| `brand/` | The logo kit. |
 
 ## Getting started
 
 ```bash
 npm install                # workspaces: core + extraction
-npm test                   # 46 tests across core and extraction
-npm run typecheck
+npm test                   # vitest suites in core and extraction
+npm run test:scripts       # the pipeline scripts' own tests
+npm run typecheck          # core + extraction (the app is checked on its own, below)
 npm run validate:data
 ```
+
+### Environment variables
+
+Names only. Set them in the environment. `verify:gemini`, `extract:catalog` and
+`refresh-catalogs.ps1` also look for the Gemini key in a git-ignored `.env`
+(see each script for which file), and Expo reads `EXPO_PUBLIC_*` from
+`apps/mobile/.env` at bundle time; `npm run extract` reads only the environment.
+
+| Name | Used by |
+|---|---|
+| `GEMINI_API_KEY` | `extract`, `verify:gemini`, `extract:catalog -- --gemini`, `api/advisor.ts`, the `data-refresh` workflow (as a repository secret) |
+| `GEMINI_MODEL` | overrides the model (or, for `extract`, the comma-separated pool) |
+| `GEMINI_CONCURRENCY`, `GEMINI_GAP_MS` | pacing for `extract:catalog`'s Gemini mode |
+| `VERIFY_GAP_MS` | pacing for `verify:gemini` |
+| `GEMINI_URL` | the Gemini web page `verify:chrome` opens |
+| `EXPO_PUBLIC_GEMINI_API_KEY` | the app's advisor, inlined into the bundle (own phone only); `refresh-catalogs.ps1` also reads it from `apps/mobile/.env` |
+| `EXPO_PUBLIC_ADVISOR_URL` | the app's advisor through `api/advisor.ts`; wins over the key |
+| `FIRECRAWL_API_KEY` | `collect:catalog -- --transport firecrawl` only |
+| `OBSCURA_BIN` | local renderer `collect:catalog` uses for app-shell pages |
+| `OVERPASS_URL` | OpenStreetMap endpoint for `branches:osm` |
+| `EASY_PROXY` | egress for `scrape:easy` |
+| `EASY_BASE`, `EASY_DIR`, `EASY_GAP_MS`, `EASY_MAX_AGE_DAYS` | `validate:easy` |
+| `SBR_ROOT` | repo root override for `verify:auto`, `publish:catalog`, `sync-easy-proof.mjs` and their tests |
 
 ### Run the extraction pipeline
 
@@ -34,13 +62,54 @@ npm run validate:data
 # Dry run against local fixtures — no network, no model call
 npm run extract -- --offline --scrape-only
 
-# Real run (needs GEMINI_API_KEY; GEMINI_MODEL overrides the default flash model)
+# Real run (needs GEMINI_API_KEY)
 npm run extract
-npm run -w @sbr/extraction review    # work the low-confidence queue
+npm run verify:auto -- --queue       # confirm queued rows on evidence (see below)
+npm run -w @sbr/extraction review    # or work the low-confidence queue by hand
 ```
 
 Output lands in `data/generated/` (git-ignored): `benefits.json` for anything
 that cleared the confidence gate, `review-queue.json` for anything that didn't.
+
+A run spreads its calls across a pool of Gemini models, because the free tier
+counts its quota per model: `gemini-3.5-flash-lite`, `gemini-flash-lite-latest`
+and `gemini-3.1-flash-lite` carry the run, and `gemini-4-hydrogen`,
+`gemini-3.8-flash`, `gemini-3.6-flash` and `gemini-3-flash-preview` take the
+overflow. A model whose daily quota is gone is dropped for the rest of the run.
+`GEMINI_MODEL` replaces the pool and takes a comma-separated list. The pool is
+`DEFAULT_MODELS` in `packages/extraction/src/extract.ts`.
+
+### Confirming offers without a review queue
+
+```bash
+npm run verify:auto -- --offline --dry-run --queue   # judge on saved snapshots, write nothing
+npm run verify:auto -- --queue                       # write verdicts into data/benefits.json
+npm run verify:auto -- --revert                      # put back the catalog from before the last write
+```
+
+Every row ends `confirmed`, `unverified` or `rejected`, stored on the row as
+`verification`. A confirmation clears the confidence gate the way a human
+approval does; an unverified row is shown with a warning and never ranked above
+a confirmed one; a rejected row is never shown. A run that would take down more
+than 30% of what it judged writes nothing. The rules are in
+`packages/core/src/verification.ts`; the details are in
+[`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md), "Automatic confirmation".
+
+### Re-checking stale offers with Gemini
+
+```bash
+npm run verify:gemini -- --venue azrieli_tlv --max 20   # dry run, writes data/generated/verify-report.json
+npm run verify:gemini -- --write                        # move dates forward
+npm run branches:osm                                    # dry run: chain branches from OpenStreetMap
+```
+
+`verify:gemini` (default model `gemini-3.1-flash-lite`, `GEMINI_MODEL`
+overrides it) re-reads a stale offer's source page and moves `last_verified_at`
+forward only when Gemini quotes the page word for word and the offer's number
+is on it. It deletes nothing. It reads the key from the environment, then from a
+git-ignored `.env` at the repo root, then `apps/mobile/.env`. `verify:chrome`
+does the same check through the Gemini web app in a Chrome you are signed in to,
+with no API key. Steps for both are in [`data/README.md`](data/README.md).
 
 ### Crawl the country, not one city
 
@@ -71,19 +140,26 @@ freshness policy: an offer that stops being re-found keeps its old
 `last_verified_at` and ages out on its own.
 
 One list crawled from four extra points took Jerusalem from 18 businesses to
-102, Haifa 16 to 93, Beer Sheva 10 to 94. There are 74 lists.
+102, Haifa 16 to 93, Beer Sheva 10 to 94. `collected/easy` holds 80 lists.
 
-### Collect with a browser, extract separately
+### Collect the official catalogs, extract separately
 
-Client-rendered catalogs (max.co.il ships 425KB of Angular and 502 chars of
-text) need a real browser. Collection and extraction are split so the expensive
-half can be re-run without re-crawling — see
+Collection and extraction are split so the expensive half can be re-run without
+re-crawling. `collect:catalog` writes one raw offer page per line to
+`collected/catalogs/<program>.jsonl`. Its default transport is a plain fetch:
+max.co.il's catalog *index* is an Angular shell, but every offer page under it is
+server-rendered, so offer URLs are seeded from `scripts/seeds/<program>.txt` and
+only the pages are fetched. A page that comes back as an empty app shell is
+rendered locally with Obscura (`OBSCURA_BIN`) before it is skipped;
+`--transport firecrawl` (needs `FIRECRAWL_API_KEY`) is the paid fallback for the
+sources listed in `scripts/firecrawl-sources.json`. A login-walled club still
+needs a browser session — see
 [`docs/COWORK_SCRAPE_PROMPT.md`](docs/COWORK_SCRAPE_PROMPT.md).
 
 ```bash
-# a collector wrote one raw offer page per line
-npm run extract -- --collected path/to/max.jsonl --program max --limit 25
-npm run extract -- --collected path/to/max.jsonl --program max --all
+npm run collect:catalog -- --all --limit 150      # every open source in firecrawl-sources.json
+npm run extract -- --collected collected/catalogs/max.jsonl --program max --limit 25
+npm run extract -- --collected collected/catalogs/max.jsonl --program max --all
 ```
 
 Offers are keyed by the collector's `content_hash`, so a re-crawl only pays the
@@ -105,7 +181,7 @@ node scripts/scrape-easy.mjs --lat 31.8014 --lng 34.6435 --rad 15   # אשדוד
 node scripts/scrape-easy.mjs --lat 32.3215 --lng 34.8532 --rad 15   # נתניה
 ```
 
-Roughly 20 minutes per city across all ~90 lists. A run with coordinates
+Roughly 20 minutes per city across all the lists. A run with coordinates
 **merges** into what is already collected, so cities accumulate and the order
 you run them in does not matter. A run **without** coordinates still replaces,
 because that is the only way a business that closed ever leaves the file — so
@@ -151,15 +227,30 @@ cd apps/mobile && npx eas update:configure
 ```
 
 `npm run ship:catalog` is not wired into `weekly-refresh.ps1`, which refreshes
-collected data and stops. `refresh-catalogs.ps1` does ship: it runs twice a week
-through the same gates, and a commit alone reaches no phone.
+collected data and stops. `refresh-catalogs.ps1` does ship: it runs twice a week,
+collects the official catalogs, extracts, publishes, dates easy rows from their
+link checks (`sync-easy-proof.mjs`), runs `verify:auto -- --queue --offline`,
+then `validate:data` and the shipped-data test, and only then commits, pushes and
+runs `ship:catalog`. Any gate failing restores the files it owns and publishes
+nothing. It skips the phone update while app code or data has uncommitted
+edits, because `eas update` would ship them too. A commit alone reaches no phone.
 
-If that schedule dies, the weekly `freshness` job in `ci.yml` fails and GitHub
-emails the repo owner, whether or not this computer is on.
+If that schedule dies, the weekly `freshness` job in `ci.yml` (Mondays 06:00
+UTC) fails once the newest row is more than 14 days old, and GitHub emails the
+repo owner, whether or not this computer is on.
 
 **easy.co.il rows only stay live while easy answers.** Each takes the date of its
 last real link check, and from about September easy has answered 403 from this
 address. Those rows are hidden until `validate:easy` gets through again.
+
+### Workflows
+
+| Workflow | When | What |
+|---|---|---|
+| `ci.yml` | every push and PR | `validate:data`, `npm test`, `test:scripts`, typecheck, an offline extraction smoke run, and the app's own typecheck |
+| `ci.yml` `freshness` job | Mondays | fails when the shipped catalog has gone stale (above) |
+| `data-refresh.yml` | Wednesdays, or by hand | `verify` re-checks up to 60 stale offers with `verify:gemini` (needs the repository secret `GEMINI_API_KEY`); `branches` (by hand only) adds OpenStreetMap branches. Runs `validate:data` and `npm test`, then opens a **draft PR**; it never pushes to main. The verify report is kept as a run artifact. |
+| `ios-unsigned.yml` | by hand | builds an unsigned `.ipa` on macOS for sideloading (below) |
 
 ### Install on a phone
 
@@ -171,17 +262,23 @@ iPhone without the $99 programme: run the `ios unsigned` workflow, then sign the
 artifact with Sideloadly. The signature lasts 7 days, so re-sign weekly; the data
 survives. Catalog and JS updates arrive over the air in between.
 
-The advisor stays off in these builds, on purpose: the repo is public and an
-update is downloadable, so no key ships in one. To turn it on, deploy
-`api/advisor.ts` with `GEMINI_API_KEY` set and rebuild with
-`EXPO_PUBLIC_ADVISOR_URL`.
+Updates and the Android preview build are meant to carry no advisor key: the
+repo is public and an update is downloadable, so `ship:catalog` runs with
+`EXPO_NO_DOTENV` and a local `.env` is never inlined into one. The `ios unsigned` workflow is the exception,
+for a personal sideload build only: it passes the repository secret
+`GEMINI_API_KEY` into the bundle as `EXPO_PUBLIC_GEMINI_API_KEY`, where it is
+readable, and the repository secret `EXPO_PUBLIC_ADVISOR_URL` wins over it when
+set. For anyone else's phone, deploy `api/advisor.ts` with `GEMINI_API_KEY` set
+and rebuild with `EXPO_PUBLIC_ADVISOR_URL`.
 
 ### Run the app
 
 ```bash
+npm install            # at the repo root first: @sbr/core's own dependencies (zod) live there
 cd apps/mobile
 npm install
-npm start
+npm start              # or: npm run web
+npm run typecheck      # the app's typecheck; the root one skips it
 ```
 
 The app is not part of the npm workspace — Metro reaches `@sbr/core` and
@@ -203,8 +300,10 @@ EXPO_PUBLIC_ADVISOR_URL=https://<deployment>/api/advisor
 ```
 
 `api/advisor.ts` is that server: it forwards the request body verbatim and adds
-the key, so the prompt and model stay in the app where an `eas update` can
-change them. It does not authenticate callers yet — an open endpoint with a key
+the key, so the prompt stays in the app where an `eas update` can change it. The
+model is `gemini-3.6-flash`, named in both `apps/mobile/src/services/advisor.ts`
+and `api/advisor.ts` (Google has answered `gemini-3.5-flash` with it since
+October). It does not authenticate callers yet — an open endpoint with a key
 behind it is fine for a closed test group and not for a store listing. Set
 whichever you use before `npm start`; Expo inlines `EXPO_PUBLIC_*` at bundle
 time, so a change needs a restart.
@@ -218,8 +317,16 @@ resolved in the benefit's favour: `min_spend: 150` with an unknown basket shows
 as "בקנייה מעל ₪150", not as a promise, and a T&C silent on stacking says so.
 
 **Two gates before anything reaches a phone.** Low-confidence extractions go to
-a human review queue instead of the store, and the client refuses to display
-them even if they somehow appear in the catalog.
+the review queue instead of the store, and the client refuses to display them
+even if they somehow appear in the catalog — unless a person approved the row or
+the automatic verifier confirmed it against its source. A row the verifier
+rejected is never shown, and one it could not confirm is shown as unverified and
+ranked below every confirmed one.
+
+**Ranked by what you will probably get, not the headline.** `rankBenefits` puts
+"nothing left to do" above "one step to do", then sorts by an expected rate: the
+stated rate discounted for an ageing row and for an extractor that was unsure of
+the terms.
 
 **Staleness is a condition.** Past 14 days a benefit is flagged as unverified;
 past 45 it stops being surfaced. Committed JSON ages whether or not you re-run
@@ -235,25 +342,46 @@ were and re-picks them when you have moved — plus a 3-minute dwell threshold, 
 12-hour per-place cooldown, and quiet hours, because a geofence enter event on
 its own is mostly GPS drift.
 
+**At the mall and at the till.** The mall screen lists what you hold inside one
+complex, with filters by category, offer type and spend, grouped by store, plus
+combos that stack. Till mode puts one benefit full screen to hold up to the
+cashier. A step you have done — a voucher issued, a card shown — can be punched
+on the ticket, and the punch lasts until local midnight.
+
+**Watch an item's price.** Share or paste a product page and the app re-reads
+that page from the phone, no more than every six hours, and alerts on a real
+drop (10% or ₪30 below the recent baseline) or a price under a target you set,
+at most three alerts a day, outside quiet hours, with your best benefit there
+stacked on the price. It also tells you when a new offer you hold appears at that
+shop. The list stays on the phone.
+
+**An advisor, opt-in per question.** Ask in Hebrew where to go for an errand and
+Gemini picks from the catalog slice you already hold. Clubs travel as aliases and
+catalog ids as ordinals, so the club list never leaves the device; the question
+itself, merchant names and a city do.
+
 ## The look
 
-"מערכת ההנחות" — a scoreboard meeting port signage. Three laws: flat fill only
-(no gradient, glass, glow or soft shadow), 90° corners with elevation from
-lines rather than shadows, and hierarchy from weight, size and rule rather than
-letter-spacing. Deep green for money kept, a near-black plate under every
-figure that matters, and one hairline doing the work a drop shadow usually does.
+The punch ticket. Every benefit is a ticket on a roll: a flat stock (coral,
+marigold, mint, sky, orchid, bone) handed out by the clubs this person holds,
+ink on every stock, on a warm paper ground. Flat fill only — no gradient, glass,
+glow or soft shadow; depth is a hard "overprint" band one step deeper than its
+stock, and separation comes from one-pixel rules. Mint is money kept, marigold
+the step you still have to do, and a condition the terms fail is the dead grey
+of a void ticket with red on it. A verdict is always a word as well as a colour.
 
-The type is Karantina — condensed, for headlines and figures only — over Noto
-Sans Hebrew for body, interface and the Latin brand names. Every figure carries
-`tabular-nums lining-nums` and LTR bidi isolation, so a price keeps its order
-inside a Hebrew sentence and a column of them actually lines up.
+The type is EFT OffSet for headlines and figures, with Karantina for the Latin
+runs inside them, over FL Eitan Round for body and interface text, which draws
+its own Latin. Every figure carries `tabular-nums lining-nums` and LTR bidi
+isolation, so a price keeps its order inside a Hebrew sentence and a column of
+them actually lines up.
 
-The signature device is the condition strip: each term as a flat chip in one of
-four tones — satisfied, do this, note, violated. Tokens are semantic
-(`--color-surface-plate`, never a brand or source name), so a re-skin is three
-swaps: the urgent accent, the display face, the hero texture. The green, the
-structure, the 8-grid and the figures on the plate are the system. Tokens live
-in `apps/mobile/src/theme.ts`; details in `docs/ARCHITECTURE.md`.
+The signature device is still the condition strip: each term a round mark, the
+shape of the ticket's holes, in one of four tones — satisfied, do this, note,
+violated — with its verdict in words beside it. A step you have done can be
+punched. Every colour comes from `stock` and `ticket` in
+`apps/mobile/src/theme.ts`, so a re-skin is that block and nothing else; details
+in `docs/ARCHITECTURE.md`.
 
 ## Status
 
@@ -261,12 +389,14 @@ Phases 1–3 of the PRD are built. Phase 4 is the 30-day personal validation run
 the stats screen exists to make its KPIs readable without a backend.
 
 Known gaps — iOS Share Extension needs a native target (Android works today,
-`docs/SHARE_EXTENSION.md`), and the ten mall coordinates are still hand-entered
-and unverified. Branch coordinates come from the collector and cover 1038 of
-1057 merchants; the 19 without one can be listed but never fenced.
+`docs/SHARE_EXTENSION.md`), and the 14 mall coordinates in `data/venues.json`
+are hand-entered. Branch coordinates come from the collector, the mall syncs
+and OpenStreetMap and cover 1175 of 1185 merchants; the 10 without one can be
+listed but never fenced. Automatic location reminders have not yet been proven
+on a real phone.
 
-The catalog is still a Gush Dan catalog until a `--cities` crawl has been run —
-the app now says so on an empty list rather than implying there are no deals
-today. 472 of 1057 merchants have no `categories` and so answer no category
-question, though all but 19 now carry the source's own `label` for what they
-are. Details in `docs/ARCHITECTURE.md`.
+The easy.co.il half of the catalog is still mostly Tel Aviv and Haifa (of 7964
+collected easy records, 79 have a Jerusalem address and 46 a Be'er Sheva one)
+until a full `--cities` crawl has been run. 469 of 1185 merchants have no
+`categories` and so answer no category question, and 103 have no `label`.
+Details in `docs/ARCHITECTURE.md`.

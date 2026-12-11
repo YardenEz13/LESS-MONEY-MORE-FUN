@@ -1,5 +1,7 @@
 # Prompt for Fable 5.2: better deal finding + "watch this item" alerts
 
+> Note (2026-12-11): carried out in #7. Its "Where the app is today" describes the app before the price watchlist, automatic confirmation and expected-rate ranking existed.
+
 Paste everything below the line as the first message of a fresh session on this repo.
 
 ---

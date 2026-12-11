@@ -1,5 +1,7 @@
 # Firecrawl collection plan — closing the conditions gap
 
+> Note (2026-12-11): a plan from before the official catalogs were collected. `scripts/collect-catalog.mjs` now defaults to a plain fetch, keeps Firecrawl as `--transport firecrawl`, and `collected/catalogs/` holds 40 programs; the "seventeen records" below is no longer the state.
+
 The app promises the **conditions**, not the headline percentage. That promise
 is currently backed by seventeen records.
 

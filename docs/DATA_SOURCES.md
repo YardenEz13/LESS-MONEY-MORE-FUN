@@ -5,9 +5,9 @@ determines the tooling, the cost, and how often it can re-run:
 
 | Route | Tooling | Cost per run | Can be scheduled |
 |---|---|---|---|
-| **A. Plain fetch / JSON API** | `scripts/scrape-easy.mjs`, `@sbr/extraction` scraper | free | yes |
-| **B. Browser (JS-rendered)** | Cowork + Claude in Chrome, prompt in `COWORK_SCRAPE_PROMPT.md` | manual session | via saved skill + `/schedule` |
-| **C. Browser behind login** | same, but *you* log in first | manual session | no — needs your session |
+| **A. Plain fetch / JSON API** | `scripts/scrape-easy.mjs`, `scripts/collect-catalog.mjs` (seeded offer pages), the mall syncs (`azrieli:sync`, `haifa:sync`), `@sbr/extraction` scraper | free | yes |
+| **B. Browser (JS-rendered)** | `collect-catalog.mjs` renders an app-shell page locally with Obscura; `--transport firecrawl` for the rest; or Cowork + Claude in Chrome, prompt in `COWORK_SCRAPE_PROMPT.md` | free locally; Firecrawl is paid; a Cowork session is manual | the first two, yes |
+| **C. Browser behind login** | Cowork, but *you* log in first | manual session | no — needs your session |
 
 All three routes converge on the same pipeline — nothing bypasses the
 confidence gate:
@@ -15,8 +15,10 @@ confidence gate:
 ```
 collect → collected/*.jsonl → npm run extract -- --collected <file> --program <id>
         → ≥0.85 published to data/generated/benefits.json
-        → <0.85 data/generated/review-queue.json (npm run -w @sbr/extraction review)
+        → <0.85 data/generated/review-queue.json (npm run verify:auto -- --queue,
+          or by hand: npm run -w @sbr/extraction review)
         → npm run publish:catalog → data/benefits.json (what the app bundles)
+        → npm run verify:auto → a verdict on every shipped row
 ```
 
 ## Source inventory
@@ -25,15 +27,29 @@ collect → collected/*.jsonl → npm run extract -- --collected <file> --progra
 
 | Program | URL | Route | Status |
 |---|---|---|---|
-| Max | max.co.il/benefits | B (Angular SPA) | done once — rotates monthly |
-| חבר | hvr.co.il | C (login wall) | prompt ready |
-| ישראכרט | isracard.co.il | A/B | in `sources.json` |
-| כאל | cal-online.co.il/benefits | A/B | in `sources.json` |
-| שופרסל LIFE | shufersal.co.il | A/B | in `sources.json` |
-| סופר-פארם LIFESTYLE | super-pharm.co.il/sales | A/B | in `sources.json` |
+| Max | max.co.il/benefits | A (index is an Angular SPA; offer pages are server-rendered, seeded from `scripts/seeds/max.txt`) | collected twice a week by `refresh-catalogs.ps1`; offer URLs rotate monthly |
+| חבר | hvr.co.il | C (login wall) | `guarded` — manual session only, prompt ready |
+| ישראכרט | benefits.isracard.co.il | A/B | `open` |
+| כאל | cal-online.co.il/benefits | A/B | `open`, collected |
+| שופרסל LIFE | shufersal.co.il | A/B | `blocked` |
+| סופר-פארם LIFESTYLE | super-pharm.co.il/sales | A/B | `open`, collected |
+
+Statuses are from `scripts/firecrawl-sources.json`, the inventory
+`npm run collect:catalog -- --all` walks: 74 programs, of which 37 are `open`
+and the rest are recorded as `blocked`, `guarded`, `thin` or waiting for URLs so
+the gap stays visible. `collected/catalogs/` holds 40 programs' pages today.
 
 Official catalogs carry the *conditions* (min spend, exclusions, caps) — the
 product. An aggregator can never replace them, only widen merchant coverage.
+
+### Malls and open-to-anyone offers
+
+`npm run azrieli:sync` and `npm run haifa:sync` read the store directories and
+public coupons of Azrieli Tel Aviv and five Haifa / Krayot malls, only from
+`robots.txt`-allowed paths. Mall-only coupons attach to mall-scoped merchants so
+they never leak to another mall, and open-to-anyone offers go to the `public`
+program, which ages on the shorter 7 / 21-day clock. Coverage reports:
+`azrieli-tlv-coverage.md`, `haifa-malls-coverage.md`.
 
 ### Tier 2 — easy.co.il (aggregator; widest merchant coverage)
 
@@ -128,8 +144,9 @@ Known limits of the scraper (deliberate):
 
 ### Tier 3 — candidates, not yet wired
 
-- Club sites without a scrape route yet: hitechzone.co.il, בהצדעה, קרנות
-  השוטרים (login walls → route C).
+- Club sites without a working automatic route: hitechzone.co.il (bot wall),
+  בהצדעה (sign-in), קרנות השוטרים (403) — recorded with notes in
+  `scripts/firecrawl-sources.json`. Route C, or nothing.
 - Coupon/deal sites (groo, kupon, baligam): mostly one-off vouchers, not
   card-linked benefits — different product shape, skip until the app wants
   vouchers.
@@ -180,7 +197,9 @@ The 250 rejections are 245 rows stored as ₪0 or 0% (perks like "free card fee"
 
 Labelled sample: 30 random confirmations were 30 of 30 correct. The figure sat beside the right merchant on the right club's listing, or the computed pair was present. One caveat: an easy.co.il confirmation is the crawler's latest copy of the same headline the row was extracted from. It proves the club still lists it, and that is all it proves.
 
-The first sample of 20 demotions was mostly wrong ("16.00%" read as a different figure; computed savings). Those rules were fixed before these numbers, and the remaining 6 demotions plus 4 two-source disagreements were each checked by hand. **This has not been written to `data/benefits.json`.** The first real run is the owner's call: threshold (`confirmThreshold` 0.6) and cap (30%) live in `DEFAULT_VERIFICATION_POLICY` / `DEFAULT_CHANGE_GUARD`.
+The first sample of 20 demotions was mostly wrong ("16.00%" read as a different figure; computed savings). Those rules were fixed before these numbers, and the remaining 6 demotions plus 4 two-source disagreements were each checked by hand. Threshold (`confirmThreshold` 0.6) and cap (30%) live in `DEFAULT_VERIFICATION_POLICY` / `DEFAULT_CHANGE_GUARD`.
+
+**Since then** the verdicts are written. `refresh-catalogs.ps1` runs `verify:auto -- --queue --offline` on every run (the live-fetch path is not yet used there), and on 2026-12-11 the shipped catalog held 4184 confirmed, 1102 unverified and 294 rejected rows of 5580.
 
 ## Freshness plan
 
@@ -189,13 +208,16 @@ Each benefit already carries `last_verified_at`, `valid_until`, `source_url`,
 
 | Cadence | What runs | What it catches |
 |---|---|---|
-| every PR (CI) | `npm run validate:data` | shape breaks, dangling ids |
+| every push and PR (CI) | `npm run validate:data`, the test suites | shape breaks, dangling ids |
+| **weekly, Mondays (CI)** | `freshness` job in `ci.yml` | the refresh schedule has died: fails once the newest row is over 14 days old |
+| **weekly, Wednesdays (GitHub)** | `data-refresh.yml`: `verify:gemini --write --max 60` | stale offers Gemini can quote verbatim from their page; opens a draft PR, never pushes to main |
+| by hand (GitHub) | `data-refresh.yml` with task `branches`: `branches:osm --write` | chain branches from OpenStreetMap, as a draft PR |
 | **daily** | `npm run validate:easy` (scheduled task) | delisted businesses, and the slice of unproven links that fits in easy's daily budget |
 | weekly | `npm run scrape:easy` then `npm run validate:easy` | changed/new/removed easy deals |
 | weekly | `npm run verify:catalog -- --sources` | dead domains, source pages that stopped 200ing → candidates for removal |
-| **Mon + Thu 10:00** | `scripts/refresh-catalogs.ps1` (Cowork task `refresh-official-catalogs`) | new and changed terms on the open official catalogs — collected, extracted, **published and pushed** |
+| **Mon + Thu 10:00** | `scripts/refresh-catalogs.ps1` (a scheduled task on the owner's machine) | new and changed terms on the open official catalogs — collected, extracted, verified, **published, pushed and shipped** |
 | monthly | Cowork session per Tier-1 catalog (Max rotates monthly; חבר needs your login) | condition changes the aggregator can't see |
-| after any import | `npm run -w @sbr/extraction review`, then `npm run publish:catalog` | low-confidence rows never ship un-reviewed |
+| after any import | `npm run verify:auto -- --queue` (or `review` by hand), then `npm run publish:catalog` | low-confidence rows never ship unconfirmed |
 
 Staleness rule: the app already treats old `last_verified_at` as a trust
 signal. A benefit whose source URL 404s twice in a row gets deleted, not
@@ -220,25 +242,31 @@ It deliberately stops after refreshing the JSONL: extraction costs money and
 judgement, so `npm run extract` stays a keyboard decision. Inspect, remove, or
 retime it with `Get-ScheduledTask`/`Unregister-ScheduledTask`.
 
-**The official catalogs are the exception, by the owner's choice.** A Cowork
-scheduled task, `refresh-official-catalogs`, runs `scripts/refresh-catalogs.ps1`
-every Monday and Thursday at 10:00 and *does* extract, publish, commit and push.
+**The official catalogs are the exception, by the owner's choice.** A scheduled
+task runs `scripts/refresh-catalogs.ps1` every Monday and Thursday at 10:00 and
+*does* extract, publish, verify, commit, push and ship to phones
+(`ship:catalog`, skipped while app code or data has uncommitted edits).
 That is safe for the catalogs and not for easy for a specific reason: catalog
 pages carry real terms, so most of what the model reads clears the 0.85 gate on
 its own, while easy's one-liners almost never do and would only grow the queue.
 The judgement has not been removed, it has moved into gates the run cannot
-skip — the confidence gate, `validate:data` (which once blocked a 221.85%
-discount) and `shipped-data.test`. Any of them failing restores the owned paths
-and publishes nothing. It owns only `collected/catalogs` and `data/benefits.json`
+skip — the confidence gate, `verify:auto`'s change guard, `validate:data`
+(which once blocked a 221.85% discount) and `shipped-data.test`. Any of them
+failing restores the owned paths and publishes nothing. Before verifying it also
+runs `scripts/sync-easy-proof.mjs`, which moves shipped easy rows' dates forward
+to their last real link check and touches nothing else. It owns only `collected/catalogs` and `data/benefits.json`
 and never stages anything else, so the easy files this task above leaves dirty
 are never swept into its commits. Every model answer is cached by
 `content_hash`, so an unchanged page costs nothing on the next run.
 
 ```
-RESULT: PUBLISHED - catalog N -> M
+RESULT: PUBLISHED AND SHIPPED - catalog N -> M
 RESULT: no changes - catalog N
+RESULT: DRY RUN - would publish catalog N -> M
 RESULT: FAILED - <which gate, or why>         owned paths restored
 RESULT: COMMITTED LOCALLY, PUSH FAILED        commit kept; push by hand
+RESULT: PUSHED, NOT SHIPPED                   uncommitted app or data edits; commit, then npm run ship:catalog
+RESULT: PUSHED, UPDATE FAILED                 run npm run ship:catalog by hand
 ```
 
 Log: `data/generated/catalog-refresh.log`. Try it without publishing:
@@ -307,11 +335,15 @@ model. Of 262 easy deals sampled, 4 carried any condition text at all.
 **Nothing auto-publishes, by design.** Confidence tops out at 0.8, below the
 0.85 gate, because easy is an aggregator: a legible `5% הנחה` may still omit a
 minimum spend the merchant enforces. The deal is clear; the terms are unknown,
-not absent. So all 4085 extracted benefits sit in
-`data/generated/review-queue.json` awaiting `npm run -w @sbr/extraction review`.
-That queue is the deliverable — approving it is a human judgement, and inflating
-the scores to make the number look better would defeat the one gate protecting
-someone standing at a till.
+not absent. So every extracted easy benefit lands in
+`data/generated/review-queue.json`, and inflating the scores to make the number
+look better would defeat the one gate protecting someone standing at a till.
+
+The shipped catalog holds 2712 easy rows across 53 programs, all approved by hand
+(`reviewed_by_human`). The refresh never re-gates them; it only moves their
+`last_verified_at` forward to the last real link check (`sync-easy-proof.mjs`).
+easy has refused the link check since September, so on 2026-12-11 every easy
+row was past the 45-day line and hidden.
 
 **Programs.** `scripts/add-easy-programs.mjs` mints a `data/programs.json` entry
 per discount list, since benefit ids hash the program id and an unmapped list is

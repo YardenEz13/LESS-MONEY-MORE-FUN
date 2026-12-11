@@ -7,10 +7,12 @@ The resolver, the UI, and the logging are done and exercised by tests:
 - `resolveMerchantFromShare` pulls a URL out of arbitrary shared text, matches
   it against `data/merchants.json` (subdomains match; the most specific domain
   wins; lookalikes like `notksp.co.il` do not match).
-- `resolveShare` ranks the user's benefits for that merchant with
-  `channel: 'online'` pinned.
+- `resolveShare` (`apps/mobile/src/services/shareIntent.ts`) ranks the user's
+  benefits for that merchant with `channel: 'online'` pinned.
 - `ShareResultScreen` renders the three outcomes: a match, a known merchant with
-  no applicable benefit, and an unknown site.
+  no applicable benefit, and an unknown site. When the share carried a page
+  address it also offers "עקוב אחרי המחיר", which adds that page to the price
+  watchlist (`addWatchFromUrl`).
 
 ## Android — works with the config in `app.json`
 
